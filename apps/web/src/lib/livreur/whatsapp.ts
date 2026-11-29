@@ -1,4 +1,6 @@
 import { formaterTelephonePourWhatsapp } from "@/lib/telephone";
+import { dateMayotteIso } from "@/lib/commande-publique/creneau";
+import { offreCanetteActive } from "@/lib/commande-publique/offre-canette";
 import type { LivraisonAssignee } from "./types";
 
 /** "#0001", "#0042" — même format que sur les tickets, pour que le client reconnaisse immédiatement sa commande. */
@@ -39,7 +41,11 @@ function pointDeRdv(livraison: LivraisonAssignee): string {
 export function construireMessageDepart(livraison: LivraisonAssignee): string {
   const prenom = prenomClient(livraison);
   const salutation = prenom ? `Bonjour ${prenom}` : "Bonjour";
-  return `${salutation}, c'est 3 Sauces, je suis en route avec ta commande ${formaterNumeroCommande(livraison.numero)}, retrouve-moi ${pointDeRdv(livraison)} dans quelques minutes 🛵`;
+  const base = `${salutation}, c'est 3 Sauces, je suis en route avec ta commande ${formaterNumeroCommande(livraison.numero)}, retrouve-moi ${pointDeRdv(livraison)} dans quelques minutes 🛵`;
+  // Client qui n'a jamais commandé sur le site : une phrase pour l'y inviter (demande du patron, 2026-11-29).
+  if (livraison.dejaCommandeSurSite) return base;
+  const avantage = offreCanetteActive(dateMayotteIso()) ? " : 1 canette OFFERTE dès 10 € payés 🎁" : " 🎁";
+  return `${base}\nLa prochaine fois, commande sur 3sauces.fr${avantage} https://3sauces.fr/?src=whatsapp-livraison`;
 }
 
 /**

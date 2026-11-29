@@ -9,6 +9,27 @@ import type { PalierGroupe } from "@/lib/commande-publique/groupe-priorite";
 import { dateMayotteIso, plageJourMayotteUtc } from "@/lib/commande-publique/creneau";
 import type { EtatScan, LivraisonAssignee, LivraisonDisponible, PaiementDeclare } from "./types";
 
+/** 9 derniers chiffres d'un numéro : même client quelle que soit la forme (+262…, +33…, 0…). */
+function cleTelephone(telephone: string): string {
+  return telephone.replace(/\D/g, "").slice(-9);
+}
+
+/** Parmi ces numéros, ceux qui ont déjà passé au moins une commande sur le site (hors annulées). */
+async function telephonesDejaSurSite(telephones: (string | null)[]): Promise<Set<string>> {
+  const cles = [...new Set(telephones.filter((t): t is string => !!t).map(cleTelephone))];
+  if (cles.length === 0) return new Set();
+  const supabase = createServiceSupabaseClient();
+  // Les variantes +262 / +33 d'un même numéro sont toutes cherchées (cf. lib/telephone.ts).
+  const variantes = [...new Set(cles.flatMap((c) => [`+262${c}`, `+33${c}`]))];
+  const { data } = await supabase
+    .from("commandes")
+    .select("client_telephone")
+    .in("client_telephone", variantes)
+    .is("commande_par", null)
+    .neq("statut", "annulee");
+  return new Set((data ?? []).filter((r) => r.client_telephone).map((r) => cleTelephone(r.client_telephone as string)));
+}
+
 /**
  * Livraisons remises à CE livreur (prise en charge par scan,
  * `heure_depart_cuisine` posé à ce moment-là) et pas encore déclarées
@@ -63,6 +84,7 @@ export async function listerLivraisonsAssignees(livreurId: string): Promise<Livr
     throw new Error(`Impossible de charger les commandes : ${erreurCommandes.message}`);
   }
 
+  const surSite = await telephonesDejaSurSite((commandes ?? []).map((c) => c.client_telephone));
   const livraisonsAssignees: LivraisonAssignee[] = (commandes ?? []).map((c) => ({
     id: c.id,
     numero: c.numero,
@@ -76,6 +98,7 @@ export async function listerLivraisonsAssignees(livreurId: string): Promise<Livr
     palierGroupe: c.palier_groupe as PalierGroupe,
     modePaiement: c.mode_paiement,
     dejaPayee: c.paiement_statut === "paye",
+    dejaCommandeSurSite: !!c.client_telephone && surSite.has(cleTelephone(c.client_telephone)),
   }));
 
   // Les livraisons ayant atteint un palier "commande groupée" en
@@ -130,6 +153,7 @@ export async function listerLivraisonsEnAttente(livreurId: string): Promise<Livr
   }
   const exclusParCommande = new Map((livraisons ?? []).map((l) => [l.commande_id, l.livreur_exclu_id]));
 
+  const surSiteAttente = await telephonesDejaSurSite(commandes.map((c) => c.client_telephone));
   const resultats: LivraisonDisponible[] = commandes.map((c) => ({
     id: c.id,
     numero: c.numero,
@@ -143,6 +167,7 @@ export async function listerLivraisonsEnAttente(livreurId: string): Promise<Livr
     palierGroupe: c.palier_groupe as PalierGroupe,
     modePaiement: c.mode_paiement,
     dejaPayee: c.paiement_statut === "paye",
+    dejaCommandeSurSite: !!c.client_telephone && surSiteAttente.has(cleTelephone(c.client_telephone)),
     pasEncorePrete: c.statut !== "pret",
     exclu: exclusParCommande.get(c.id) === livreurId,
   }));
@@ -345,6 +370,7 @@ export async function lireEtatScan(qrCode: string, livreurId: string): Promise<E
     return { type: "annulee" };
   }
 
+  const surSiteScan = await telephonesDejaSurSite([commande.client_telephone]);
   const livraisonAssignee: LivraisonAssignee = {
     id: commande.id,
     numero: commande.numero,
@@ -358,6 +384,7 @@ export async function lireEtatScan(qrCode: string, livreurId: string): Promise<E
     palierGroupe: commande.palier_groupe as PalierGroupe,
     modePaiement: commande.mode_paiement,
     dejaPayee: commande.paiement_statut === "paye",
+    dejaCommandeSurSite: !!commande.client_telephone && surSiteScan.has(cleTelephone(commande.client_telephone)),
   };
 
   if (commande.statut === "en_attente" || commande.statut === "en_preparation" || commande.statut === "pret") {

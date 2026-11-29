@@ -27,6 +27,11 @@ export interface LivraisonAssignee {
    * un peu partout dans l'app.
    */
   dejaPayee: boolean;
+  /**
+   * Vrai si ce client (même numéro) a déjà passé au moins une commande sur le site : le message WhatsApp de départ ne lui
+   * rappelle alors pas de commander sur le site. Faux = on ajoute la phrase « La prochaine fois, commande sur 3sauces.fr ».
+   */
+  dejaCommandeSurSite: boolean;
 }
 
 /**
