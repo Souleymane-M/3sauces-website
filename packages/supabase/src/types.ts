@@ -98,6 +98,10 @@ export interface Database {
           salade_ou_boisson: boolean;
           famille_boisson: "canette" | "boisson_2l" | "boisson_50cl" | "eau" | null;
           stock_jour: number | null;
+          /** Heure limite (Mayotte) pour commander ce produit le jour même sur le site ; null = aucune — migration 20261130090000. */
+          commande_avant_heure: number | null;
+          /** Quantité remise dans `stock_jour` chaque matin ; null = pas de remise à zéro automatique. */
+          stock_jour_initial: number | null;
           created_at: string;
           updated_at: string;
         };
@@ -957,6 +961,10 @@ export interface Database {
     };
     Functions: {
       purger_suivi_site: {
+        Args: Record<string, never>;
+        Returns: void;
+      };
+      reinitialiser_stocks_du_jour: {
         Args: Record<string, never>;
         Returns: void;
       };

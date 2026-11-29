@@ -21,6 +21,8 @@ export async function GET(request: Request) {
     const confirmations = await renvoyerConfirmationsEnAttente().catch(() => null);
     // Mesure d'audience anonyme : efface les données de plus de 90 jours (aucun impact si la fonction échoue).
     await createServiceSupabaseClient().rpc("purger_suivi_site").then(() => null, () => null);
+    // Stocks du jour (ex. 20 formules poulet grillé) remis à leur quantité de départ chaque matin.
+    await createServiceSupabaseClient().rpc("reinitialiser_stocks_du_jour").then(() => null, () => null);
     // Points de fidélité : crédités chaque matin pour les commandes de la veille (et des jours précédents encore en attente) qui sont
     // payées ET livrées / remises au client. Idempotent : une commande n'est jamais créditée deux fois.
     const pointsCredites = await createServiceSupabaseClient()

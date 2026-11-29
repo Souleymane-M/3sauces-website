@@ -18,6 +18,7 @@ import {
   NOM_PRODUIT_VIANDE_SUPPLEMENTAIRE,
   NOM_PRODUIT_SAUCE_SUPPLEMENTAIRE,
   NOM_PRODUIT_MENU_ETUDIANT,
+  NOM_PRODUIT_FORMULE_POULET,
   MONTANT_REDUCTION_SANS_BOISSON,
   MONTANT_SUPPLEMENT_SALADE_ET_BOISSON,
   MONTANT_OIGNONS_FRITS,
@@ -29,6 +30,7 @@ import {
   creneauxPourDate,
   prochainesDatesOuvertes,
   dateMayotteIso,
+  heureActuelleMayotteMinutes,
 } from "@/lib/commande-publique/creneau";
 import {
   SEUIL_GROUPE_4_MONTANT,
@@ -188,7 +190,17 @@ export function CommandeNouvelleApp({
   const router = useRouter();
 
   const aujourdHui = useMemo(() => dateMayotteIso(), []);
-  const visuelDuJour = visuelOffreDuJour(aujourdHui);
+  // Heure de Mayotte (minutes depuis minuit), rafraîchie chaque minute : heure limite des produits (ex. formule poulet avant 11 h) et visuels du jour.
+  const [minutesMayotte, setMinutesMayotte] = useState(() => heureActuelleMayotteMinutes());
+  useEffect(() => {
+    const t = setInterval(() => setMinutesMayotte(heureActuelleMayotteMinutes()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const formulePoulet = produits.find((p) => p.nom === NOM_PRODUIT_FORMULE_POULET);
+  const formulePouletOuverte = !!formulePoulet && formulePoulet.stockJour !== 0 && !(formulePoulet.commandeAvantHeure && minutesMayotte >= formulePoulet.commandeAvantHeure * 60);
+  const visuelCandidat = visuelOffreDuJour(aujourdHui, minutesMayotte);
+  const visuelDuJour =
+    visuelCandidat && (!visuelCandidat.produit || produits.some((p) => p.nom === visuelCandidat.produit && p.stockJour !== 0)) ? visuelCandidat : null;
   // Parrainage : le lien d'un ami est gardé 30 jours dans le navigateur (comme l'étiquette de campagne), pour que la commande lui soit rattachée.
   const [parrainActif, setParrainActif] = useState<{ code: string; prenom: string | null } | null>(parrainUrl ?? null);
   useEffect(() => {
@@ -360,9 +372,9 @@ export function CommandeNouvelleApp({
     if (lienDirectTraiteRef.current || produits.length === 0) return;
     lienDirectTraiteRef.current = true;
     try {
-      if (new URLSearchParams(window.location.search).get("offre") === "menu-etudiant" && offreMenuEtudiantOuverte()) {
-        ouvrirMenusDepuisVisuel();
-      }
+      const offre = new URLSearchParams(window.location.search).get("offre");
+      if (offre === "menu-etudiant" && offreMenuEtudiantOuverte()) ouvrirProduitOffre(NOM_PRODUIT_MENU_ETUDIANT, "tacos");
+      else if (offre === "poulet-grille") ouvrirProduitOffre(NOM_PRODUIT_FORMULE_POULET, "plats");
     } catch {
       /* lien non lisible : on reste sur l'accueil */
     }
@@ -707,13 +719,23 @@ export function CommandeNouvelleApp({
     suivreEvenement("mode_choisi");
   }
 
-  function ouvrirMenusDepuisVisuel() {
+  /** Heure limite dépassée pour ce produit (commande du jour, ex. formule poulet avant 11 h) : plus commandable aujourd'hui. */
+  function produitFerme(produit: ProduitPublic): boolean {
+    return !!produit.commandeAvantHeure && dateCommande === aujourdHui && minutesMayotte >= produit.commandeAvantHeure * 60;
+  }
+
+  /** Mode « Juste moi » puis fenêtre de composition du produit d'une offre (Menu Étudiant, formule poulet…), comme un clic sur « Ajouter ». */
+  function ouvrirProduitOffre(nomProduit: string, onglet: Onglet) {
     choisirMode("simple");
-    setOnglet("tacos");
-    // Ouvre directement la composition du Menu Étudiant (sauces, boisson…), comme un clic sur « Ajouter ».
-    const menuEtudiant = produits.find((p) => p.nom === NOM_PRODUIT_MENU_ETUDIANT);
-    if (menuEtudiant) setProduitEnSelection(menuEtudiant);
+    setOnglet(onglet);
+    const produit = produits.find((p) => p.nom === nomProduit);
+    if (produit && produit.stockJour !== 0 && !produitFerme(produit)) setProduitEnSelection(produit);
     if (typeof window !== "undefined") window.scrollTo({ top: 0 });
+  }
+
+  function ouvrirMenusDepuisVisuel() {
+    if (visuelDuJour?.produit) ouvrirProduitOffre(visuelDuJour.produit, "plats");
+    else ouvrirProduitOffre(NOM_PRODUIT_MENU_ETUDIANT, "tacos");
   }
 
   function changerMode() {
@@ -1151,7 +1173,8 @@ export function CommandeNouvelleApp({
       return (
         <div className="space-y-4">
           {platsDuJour.map((produit) => {
-            const epuise = produit.stockJour === 0;
+            const ferme = produitFerme(produit);
+            const epuise = produit.stockJour === 0 || ferme;
             const q = quantiteProduit(produit.id);
             return (
               <div key={produit.id} className="overflow-hidden rounded-xl border border-gray-300 bg-white shadow-sm">
@@ -1163,8 +1186,13 @@ export function CommandeNouvelleApp({
                     </p>
                   </div>
                   {produit.description && <p className="text-sm text-gray-800">{produit.description}</p>}
-                  {epuise && <p className="text-sm font-bold text-red-700">Épuisé aujourd&apos;hui</p>}
-                  {produit.stockJour !== null && produit.stockJour > 0 && produit.stockJour <= 3 && (
+                  {produit.commandeAvantHeure && (
+                    <p className="text-sm font-bold" style={{ color: ferme ? "#B91C1C" : "#8B2020" }}>
+                      {ferme ? `Plus disponible aujourd'hui : commande avant ${produit.commandeAvantHeure} h` : `Commande avant ${produit.commandeAvantHeure} h`}
+                    </p>
+                  )}
+                  {produit.stockJour === 0 && !ferme && <p className="text-sm font-bold text-red-700">Épuisé aujourd&apos;hui</p>}
+                  {produit.stockJour !== null && produit.stockJour > 0 && produit.stockJour <= 3 && !ferme && (
                     <p className="text-sm font-bold text-orange-700">Plus que {produit.stockJour} !</p>
                   )}
                   <button
@@ -1512,6 +1540,10 @@ export function CommandeNouvelleApp({
       {visuelDuJour && vue === "menu" && mode === null ? null : offreMenuOuverte ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
           🎁 AUJOURD&apos;HUI SEULEMENT : 3 Menus Étudiants achetés = le 4ᵉ OFFERT !
+        </div>
+      ) : formulePouletOuverte ? (
+        <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
+          🍗 NOUVEAU : 1/2 poulet grillé + frites + salade + canette = 13 € · quantité limitée, commande avant 11 h
         </div>
       ) : offreCadeauActive(aujourdHui) ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>

@@ -1,26 +1,44 @@
 /**
- * Visuels de l'offre du jour affichés en haut de l'accueil de 3sauces.fr.
- * Un visuel par jour : on ajoute une ligne (date AAAA-MM-JJ à l'heure de Mayotte) et les deux images dans `public/offres/`.
- * Téléphone (portrait) : le carré ; tablette et ordinateur (paysage) : le format large. Pas de visuel ce jour-là : bandeau texte.
+ * Visuels d'offre affichés en haut de l'accueil de 3sauces.fr.
+ * On ajoute une entrée (période AAAA-MM-JJ à l'heure de Mayotte) et les deux images dans `public/offres/`.
+ * Téléphone (portrait) : le carré ; tablette et ordinateur (paysage) : le format large. Pas de visuel : bandeau texte.
  */
 export type VisuelOffre = {
-  /** Jour d'affichage (AAAA-MM-JJ, heure de Mayotte). */
-  jour: string;
+  /** Premier et dernier jour d'affichage (AAAA-MM-JJ, heure de Mayotte). */
+  debut: string;
+  fin: string;
+  /** Si renseigné : le visuel n'est affiché qu'AVANT cette heure (ex. 11 = avant 11 h), pour une offre qui ne se commande plus ensuite. */
+  avantHeure?: number;
   carre: string;
   paysage: string;
   /** Texte alternatif (lecteurs d'écran, image qui ne charge pas). */
   alt: string;
+  /** Produit ouvert directement au clic sur le visuel (nom exact dans la carte) ; absent = le Menu Étudiant. */
+  produit?: string;
 };
 
 export const VISUELS_OFFRES: readonly VisuelOffre[] = [
   {
-    jour: "2026-11-27",
+    debut: "2026-11-27",
+    fin: "2026-11-27",
     carre: "/offres/menu-etudiant-2026-11-27-carre.jpg",
     paysage: "/offres/menu-etudiant-2026-11-27-paysage.jpg",
     alt: "Aujourd'hui seulement : 3 Menus Étudiants achetés, le 4ᵉ est offert. Menu Étudiant à 8 € : mini tacos 1 viande, frites et canette. Commande sur 3sauces.fr.",
   },
+  {
+    debut: "2026-11-30",
+    fin: "2026-12-12",
+    avantHeure: 11,
+    carre: "/offres/poulet-grille-carre.jpg",
+    paysage: "/offres/poulet-grille-paysage.jpg",
+    alt: "Nouveau : 1/2 poulet grillé, frites, salade et une canette pour 13 €. Quantité limitée, commande avant 11 h sur 3sauces.fr.",
+    produit: "1/2 poulet grillé",
+  },
 ];
 
-export function visuelOffreDuJour(jour: string): VisuelOffre | null {
-  return VISUELS_OFFRES.find((v) => v.jour === jour) ?? null;
+/** Visuel à afficher ce jour-là, à cette heure (minutes depuis minuit, heure de Mayotte). */
+export function visuelOffreDuJour(jour: string, minutesMayotte: number = 0): VisuelOffre | null {
+  return (
+    VISUELS_OFFRES.find((v) => jour >= v.debut && jour <= v.fin && (v.avantHeure === undefined || minutesMayotte < v.avantHeure * 60)) ?? null
+  );
 }

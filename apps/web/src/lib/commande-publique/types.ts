@@ -38,6 +38,8 @@ export interface ProduitPublic {
   familleBoisson: "canette" | "boisson_2l" | "boisson_50cl" | "eau" | null;
   /** Quantité restante aujourd'hui (plats du jour) — null = illimité. */
   stockJour: number | null;
+  /** Heure limite (Mayotte) pour commander ce produit le jour même (ex: 11 = avant 11 h) ; null = aucune limite. */
+  commandeAvantHeure?: number | null;
 }
 
 /**
@@ -117,6 +119,8 @@ export function supplementBoissonFormule(boissonIncluse: string | null, boissons
 }
 /** Seule formule à canette incluse jamais éligible à "Sans boisson" — décision explicite du patron. */
 export const NOM_PRODUIT_MENU_ETUDIANT = "Menu Étudiant";
+/** Formule test « 1/2 poulet grillé + frites + salade + 1 canette » à 13 € (commande avant 11 h, 20 par jour). */
+export const NOM_PRODUIT_FORMULE_POULET = "1/2 poulet grillé";
 
 export interface ParametresLivraisonPublic {
   heureDebut: string; // "HH:MM:SS"

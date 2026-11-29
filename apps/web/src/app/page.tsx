@@ -8,8 +8,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const source = normaliserSourceCampagne(Array.isArray(src) ? src[0] : src);
   const parametres = new URLSearchParams();
   if (source) parametres.set("src", source);
-  // Lien direct vers l'offre du Menu Étudiant (seule valeur acceptée).
-  if ((Array.isArray(offre) ? offre[0] : offre) === "menu-etudiant") parametres.set("offre", "menu-etudiant");
+  // Lien direct vers une offre : Menu Étudiant ou formule poulet grillé (seules valeurs acceptées).
+  const offreBrute = Array.isArray(offre) ? offre[0] : offre;
+  if (offreBrute === "menu-etudiant" || offreBrute === "poulet-grille") parametres.set("offre", offreBrute);
   // Lien d'un ami (parrainage) : le code survit à la redirection.
   const codeParrain = normaliserCodeParrainage(Array.isArray(parrain) ? parrain[0] : parrain);
   if (codeParrain) parametres.set("parrain", codeParrain);

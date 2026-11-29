@@ -271,7 +271,7 @@ export async function POST(request: Request) {
   const { data: produits, error: erreurProduits } = await supabase
     .from("produits")
     .select(
-      "id, nom, categorie, prix, nb_viandes_max, actif, viande_imposee, nb_sauces_incluses, nb_saveurs_max, canette_incluse, salade_incluse, salade_prix_option, accompagnement_inclus, salade_ou_boisson, stock_jour"
+      "id, nom, categorie, prix, nb_viandes_max, actif, viande_imposee, nb_sauces_incluses, nb_saveurs_max, canette_incluse, salade_incluse, salade_prix_option, accompagnement_inclus, salade_ou_boisson, stock_jour, commande_avant_heure"
     )
     .in("id", produitIds);
 
@@ -383,6 +383,14 @@ export async function POST(request: Request) {
     if (!Number.isInteger(quantite) || quantite < 1 || quantite > MAX_QUANTITE_PAR_LIGNE) {
       return NextResponse.json(
         { error: `Quantité invalide pour ${produit.nom} : maximum ${MAX_QUANTITE_PAR_LIGNE} par ligne.` },
+        { status: 400 }
+      );
+    }
+
+    // Heure limite d'un produit (ex: formule poulet grillé, avant 11 h) : refusée le jour même une fois l'heure passée (heure de Mayotte).
+    if (produit.commande_avant_heure && dateCommande === dateMayotteIso() && heureActuelleMayotteMinutes() >= produit.commande_avant_heure * 60) {
+      return NextResponse.json(
+        { error: `${produit.nom} ne se commande plus aujourd'hui (commande avant ${produit.commande_avant_heure} h). Retire-le de ton panier.` },
         { status: 400 }
       );
     }
