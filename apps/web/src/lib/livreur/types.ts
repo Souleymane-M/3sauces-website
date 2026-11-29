@@ -27,11 +27,12 @@ export interface LivraisonAssignee {
    * un peu partout dans l'app.
    */
   dejaPayee: boolean;
-  /**
-   * Vrai si ce client (même numéro) a déjà passé au moins une commande sur le site : le message WhatsApp de départ ne lui
-   * rappelle alors pas de commander sur le site. Faux = on ajoute la phrase « La prochaine fois, commande sur 3sauces.fr ».
-   */
-  dejaCommandeSurSite: boolean;
+  /** Vrai = commande passée hors du site (caisse ou téléphone) : le message WhatsApp de départ invite à commander sur le site. */
+  horsSite: boolean;
+  /** Moment où la commande a été passée (ISO) : sert à l'écart avec l'heure de livraison pour l'astuce « commande plus tôt ». */
+  creeLe: string;
+  /** Code de parrainage du client (lien `3sauces.fr/inviter/CODE`) ; null si le client n'a pas de fiche. */
+  codeParrainage: string | null;
 }
 
 /**

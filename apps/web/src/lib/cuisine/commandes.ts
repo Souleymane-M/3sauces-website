@@ -1,5 +1,6 @@
 import "server-only";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
+import { obtenirCodesParrainage } from "@/lib/parrainage";
 import type { RoleMetier } from "@3sauces/supabase";
 import type { LigneCommande } from "@/lib/caisse/types";
 import { dateMayotteIso, plageJourMayotteUtc } from "@/lib/commande-publique/creneau";
@@ -107,7 +108,12 @@ export async function listerCommandesActives(): Promise<CommandeCuisine[]> {
     throw new Error(`Impossible de charger les commandes : ${error.message}`);
   }
 
-  const commandes: CommandeCuisine[] = (data ?? []).map(versCommandeCuisine);
+  const codes = await obtenirCodesParrainage((data ?? []).filter((c) => c.statut === "pret" && c.canal !== "livraison").map((c) => c.client_telephone));
+  const commandes: CommandeCuisine[] = (data ?? []).map((c) => {
+    const commande = versCommandeCuisine(c);
+    const code = c.client_telephone && c.statut === "pret" && c.canal !== "livraison" ? codes.get(c.client_telephone.replace(/\D/g, "").slice(-9)) : undefined;
+    return code ? { ...commande, codeParrainage: code } : commande;
+  });
 
   // Les commandes ayant atteint un palier "commande groupée"
   // passent en tête, sans perdre l'ordre chronologique existant à

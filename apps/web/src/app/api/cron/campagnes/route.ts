@@ -21,7 +21,12 @@ export async function GET(request: Request) {
     const confirmations = await renvoyerConfirmationsEnAttente().catch(() => null);
     // Mesure d'audience anonyme : efface les données de plus de 90 jours (aucun impact si la fonction échoue).
     await createServiceSupabaseClient().rpc("purger_suivi_site").then(() => null, () => null);
-    return NextResponse.json({ ...(await executerCampagneDuJour()), confirmations });
+    // Points de fidélité : crédités chaque matin pour les commandes de la veille (et des jours précédents encore en attente) qui sont
+    // payées ET livrées / remises au client. Idempotent : une commande n'est jamais créditée deux fois.
+    const pointsCredites = await createServiceSupabaseClient()
+      .rpc("crediter_points_de_la_veille")
+      .then((r) => (r.error ? null : r.data), () => null);
+    return NextResponse.json({ ...(await executerCampagneDuJour()), confirmations, pointsCredites });
   } catch (e) {
     console.error("[cron/campagnes] échec :", e);
     return NextResponse.json({ error: "Échec de l'exécution." }, { status: 500 });

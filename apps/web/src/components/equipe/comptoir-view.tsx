@@ -15,6 +15,7 @@ import { EtatSiteApp } from "@/components/patron/etat-site-app";
 import { LivraisonActiveApp } from "@/components/patron/livraison-active-app";
 import { ConfirmationPin } from "./confirmation-pin";
 import { FinServiceView } from "./fin-service-view";
+import { construireMessagePrete, lienWhatsappPrerempli } from "@/lib/messages-whatsapp-client";
 
 const INTERVALLE_POLLING_MS = 5000;
 
@@ -101,6 +102,8 @@ export function ComptoirView({ profilId, nom, seuilAlerteMin }: { profilId: stri
   const [zoneCanal, setZoneCanal] = useState("");
   // Remise d'une commande sur place / à emporter : fenêtre « vrai mode de paiement + ticket client ».
   const [remiseOuverteId, setRemiseOuverteId] = useState<string | null>(null);
+  // Commandes pour lesquelles le message WhatsApp « prête » a déjà été ouvert (pas d'envoi automatique : un clic par commande).
+  const [whatsappPreteOuverts, setWhatsappPreteOuverts] = useState<Set<string>>(() => new Set());
   // La caisse (prise de commande) est l'écran le plus utilisé : on y
   // arrive directement en ouvrant Comptoir, exactement comme /caisse
   // seule — demande explicite du patron, 2026-10-25. Les autres écrans
@@ -481,6 +484,17 @@ export function ComptoirView({ profilId, nom, seuilAlerteMin }: { profilId: stri
                   >
                     Remise
                   </button>
+                )}
+                {c.statut === "pret" && c.canal !== "livraison" && c.origineCaisse && c.telephone && (
+                  <a
+                    href={lienWhatsappPrerempli(c.telephone, construireMessagePrete(c.nom, c.numero, c.codeParrainage))}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setWhatsappPreteOuverts((precedent) => new Set(precedent).add(c.id))}
+                    className="rounded border border-[#2D5A27] px-3 py-1.5 text-sm font-semibold text-[#2D5A27]"
+                  >
+                    {whatsappPreteOuverts.has(c.id) ? "✓ WhatsApp ouvert" : "📱 Prévenir par WhatsApp"}
+                  </a>
                 )}
                 {modifiable && (
                   <button

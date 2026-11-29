@@ -44,11 +44,12 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
   let paiementConfirme: boolean | null = null;
   let libelleHeure: string | null = heure ?? null;
   let messagesPoints: string[] = [];
+  let messageParrainage: string | null = null;
   if (commande) {
     const supabase = createServiceSupabaseClient();
     const { data } = await supabase
       .from("commandes")
-      .select("paiement_statut, heure_souhaitee, montant, client_telephone")
+      .select("paiement_statut, heure_souhaitee, montant, client_telephone, points_credites_le")
       .eq("id", commande)
       .maybeSingle();
     if (paiement === "stripe") {
@@ -67,7 +68,8 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
       if (client) {
         const net = Number(data.montant);
         const cumul = client.montant_cumule ?? 0;
-        const payee = data.paiement_statut === "paye";
+        // Les points sont crédités le lendemain, une fois la commande livrée ou remise et payée : tant que ce n'est pas fait, le compteur ne les contient pas.
+        const payee = data.points_credites_le !== null;
         const avant = payee ? (((cumul - net) % 100) + 100) % 100 : cumul;
         const gagnes = calculerProgressionCommande(net, avant, solde.nombre, 0).tamponsGagnes;
         const totalPoints = progressionTampons(cumul, solde.nombre);
@@ -84,7 +86,7 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
         } else {
           lignes.push(
             gagnes > 0
-              ? `🎁 Cette commande te rapporte ${pluriel(gagnes, "point")} de fidélité, ajouté${gagnes > 1 ? "s" : ""} dès qu'elle est payée. Tu en as ${totalPoints} aujourd'hui.`
+              ? `🎁 Cette commande te rapportera ${pluriel(gagnes, "point")} de fidélité, ajouté${gagnes > 1 ? "s" : ""} demain, une fois ta commande confirmée. Tu en as ${totalPoints} aujourd'hui.`
               : totalPoints > 0
                 ? `🎁 Tu as ${pluriel(totalPoints, "point")} de fidélité. Plus que ${formaterEuros(MONTANT_RECOMPENSE - (cumul % MONTANT_RECOMPENSE))} pour le prochain.`
                 : `🎁 Plus que ${formaterEuros(MONTANT_RECOMPENSE - (cumul % MONTANT_RECOMPENSE))} pour gagner ton premier point de fidélité.`
@@ -97,6 +99,22 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
         );
         messagesPoints = lignes;
       }
+    }
+
+    // Parrainage : cette commande est celle d'un ami invité (points de fidélité doublés sur sa 1re commande payée de 10 € ou plus).
+    try {
+      const { data: parrainage } = await supabase.from("parrainages").select("statut, parrain_telephone").eq("commande_id", commande).maybeSingle();
+      if (parrainage) {
+        const { data: parrain } = await supabase.from("clients").select("prenom").eq("telephone", parrainage.parrain_telephone).maybeSingle();
+        const prenomParrain = parrain?.prenom?.trim().split(/\s+/)[0];
+        const merci = prenomParrain ? ` Bienvenue chez 3 Sauces, grâce à ${prenomParrain} !` : " Bienvenue chez 3 Sauces, grâce à ton parrain !";
+        messageParrainage =
+          parrainage.statut === "recompense"
+            ? `🤝 Tes points de fidélité sont doublés sur cette 1ʳᵉ commande : ils sont ajoutés à ton compte.${merci}`
+            : `🤝 Tes points de fidélité sont doublés sur cette 1ʳᵉ commande : ils seront ajoutés demain, une fois ta commande confirmée.${merci}`;
+      }
+    } catch {
+      messageParrainage = null;
     }
   }
 
@@ -129,6 +147,9 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
             </p>
           ))}
         </div>
+      )}
+      {messageParrainage && (
+        <div className="max-w-sm rounded-lg border border-[#0F8B9B] bg-teal-50 p-3 text-sm font-semibold text-gray-900">{messageParrainage}</div>
       )}
       <Link href="/commander" className="mt-4 rounded bg-white px-4 py-2 text-sm font-semibold text-black">
         Nouvelle commande

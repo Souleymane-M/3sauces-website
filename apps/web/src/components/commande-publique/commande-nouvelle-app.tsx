@@ -91,6 +91,8 @@ interface CommandeNouvelleAppProps {
   /** Parfums de la Boisson 2L — référentiel indépendant de `saveurs` (canettes). */
   parfums2l: SaveurPublique[];
   parametres: ParametresLivraisonPublic;
+  /** Parrain qui a invité ce visiteur (lien `?parrain=CODE`), déjà vérifié côté serveur ; null = aucun. */
+  parrain?: { code: string; prenom: string | null } | null;
 }
 
 type Onglet = "plats" | "tacos" | "barquettes" | "grillades";
@@ -181,11 +183,31 @@ export function CommandeNouvelleApp({
   saveurs,
   parfums2l,
   parametres,
+  parrain: parrainUrl,
 }: CommandeNouvelleAppProps) {
   const router = useRouter();
 
   const aujourdHui = useMemo(() => dateMayotteIso(), []);
   const visuelDuJour = visuelOffreDuJour(aujourdHui);
+  // Parrainage : le lien d'un ami est gardé 30 jours dans le navigateur (comme l'étiquette de campagne), pour que la commande lui soit rattachée.
+  const [parrainActif, setParrainActif] = useState<{ code: string; prenom: string | null } | null>(parrainUrl ?? null);
+  useEffect(() => {
+    try {
+      if (parrainUrl) {
+        localStorage.setItem("3sauces-parrain", JSON.stringify({ code: parrainUrl.code, prenom: parrainUrl.prenom, le: Date.now() }));
+        setParrainActif(parrainUrl);
+        return;
+      }
+      const brut = localStorage.getItem("3sauces-parrain");
+      if (!brut) return;
+      const { code, prenom, le } = JSON.parse(brut) as { code?: unknown; prenom?: unknown; le?: unknown };
+      if (typeof code === "string" && typeof le === "number" && Date.now() - le < 30 * 24 * 3600 * 1000) {
+        setParrainActif({ code, prenom: typeof prenom === "string" ? prenom : null });
+      }
+    } catch {
+      /* stockage indisponible : on perd seulement le rattachement */
+    }
+  }, [parrainUrl]);
   const datesOuvertes = useMemo(
     () => prochainesDatesOuvertes(parametres.joursFermeture, parametres.heureDebut, parametres.heureFin),
     [parametres.joursFermeture, parametres.heureDebut, parametres.heureFin]
@@ -922,6 +944,7 @@ export function CommandeNouvelleApp({
           nbTampons: nbTamponsEffectif,
           boissonOfferteSaveurs: nbBoissonsOffertes > 0 ? boissonOfferteSaveurs.slice(0, nbBoissonsOffertes) : undefined,
           menuEtudiantOffert: nbMenusOfferts > 0 ? true : undefined,
+          codeParrain: parrainActif?.code,
           canetteOfferteSaveurs: nbCanettesOffertes > 0 ? canetteOfferteSaveurs.slice(0, nbCanettesOffertes) : undefined,
           profil: !profilDejaConnu && profil ? profil : undefined,
           cadeauSauces: cadeauAcquis ? cadeauSauces.slice(0, nbSaucesCadeau) : undefined,
@@ -1451,6 +1474,11 @@ export function CommandeNouvelleApp({
 
   return (
     <div className={`min-h-screen ${enGroupe ? "pb-48" : "pb-28"}`} style={{ backgroundColor: FOND_PAGE }}>
+      {parrainActif && (vue === "menu" || vue === "panier") && (
+        <div className="px-4 py-2.5 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
+          🤝 {parrainActif.prenom ? `${parrainActif.prenom} t'invite chez 3 Sauces !` : "Quelqu'un t'invite chez 3 Sauces !"} Passe ta 1ʳᵉ commande de 10 € ou plus : tes points de fidélité sont doublés.
+        </div>
+      )}
       {visuelDuJour && vue === "menu" && mode === null ? (
         <div className="mx-auto flex max-w-3xl justify-center px-4 pt-3">
           {/* Un clic sur le visuel ouvre directement la composition du Menu Étudiant. */}

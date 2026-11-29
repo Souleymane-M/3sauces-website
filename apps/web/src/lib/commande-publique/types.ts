@@ -200,6 +200,8 @@ export interface CreerCommandePubliquePayload {
   canetteOfferteSaveurs?: string[];
   /** Le panier affiché au client comptait un menu étudiant offert : le serveur répond 409 si l'offre n'est plus applicable (après 12 h, points de fidélité utilisés). */
   menuEtudiantOffert?: boolean;
+  /** Code du lien de parrainage (3sauces.fr/?parrain=CODE) mémorisé par le navigateur — le serveur vérifie tout (code connu, numéro jamais vu). */
+  codeParrain?: string;
   /** Profil déclaré par le client (étudiant, lycéen, enseignant, salarié, autre) — voir lib/profil-client.ts. */
   profil?: string;
   /** Les 2 sauces choisies pour le cadeau « ailes + frites » (offre du jour dès 20 €) — revérifiées côté serveur. */

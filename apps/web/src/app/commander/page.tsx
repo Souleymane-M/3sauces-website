@@ -12,6 +12,8 @@ import { chargerParametresLivraisonPublics } from "@/lib/commande-publique/param
 import { dateMayotteIso } from "@/lib/commande-publique/creneau";
 import { messageFermeture } from "@/lib/commande-publique/fermeture";
 import { InscriptionInformation } from "@/components/commande-publique/inscription-information";
+import { createServiceSupabaseClient } from "@3sauces/supabase";
+import { normaliserCodeParrainage, trouverParrain } from "@/lib/parrainage";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,14 @@ export const metadata: Metadata = {
     "Grillades au charbon, tacos généreux, cuisine locale à Iloni/Dembéni. Commandez en ligne, sur place ou livré. Menus dès 5€. 3sauces.fr",
 };
 
-export default async function CommanderPage() {
+export default async function CommanderPage({ searchParams }: PageProps<"/commander">) {
+  const { parrain: parrainBrut } = await searchParams;
+  // Lien d'un ami : on retrouve son prénom (jamais le nom ni le numéro) pour le bandeau d'accueil. Code inconnu : on l'ignore.
+  const codeParrain = normaliserCodeParrainage(Array.isArray(parrainBrut) ? parrainBrut[0] : parrainBrut);
+  const parrainInfo = codeParrain
+    ? await trouverParrain(createServiceSupabaseClient(), codeParrain).then((p) => (p ? { code: codeParrain, prenom: p.prenom } : null)).catch(() => null)
+    : null;
+
   const [produitsCatalogue, viandes, sauces, saveurs, parfums2l, parametres] = await Promise.all([
     listerProduitsPublics(),
     listerViandesPubliques(),
@@ -84,6 +93,7 @@ export default async function CommanderPage() {
         saveurs={saveurs}
         parfums2l={parfums2l}
         parametres={parametres}
+        parrain={parrainInfo}
       />
     </main>
   );

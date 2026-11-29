@@ -42,6 +42,7 @@ import { suiviOffresCommande } from "@/lib/commande-publique/offres-commande";
 import { enregistrerProfilClient } from "@/lib/profil-client-serveur";
 import { nombreBoxOffertes, NB_SAUCES_CADEAU, NOM_AILES_CADEAU, NOM_FRITES_CADEAU } from "@/lib/commande-publique/offre-cadeau";
 import { normaliserSourceCampagne } from "@/lib/campagne";
+import { enregistrerParrainage, normaliserCodeParrainage } from "@/lib/parrainage";
 import { MONTANT_REMISE_LANCEMENT, SEUIL_REMISE_LANCEMENT, remiseLancementActive } from "@/lib/commande-publique/remise-lancement";
 import {
   NOM_PRODUIT_BOISSON_OFFERTE,
@@ -1116,6 +1117,17 @@ export async function POST(request: Request) {
   if (sourceCampagne) {
     const { error: erreurSource } = await supabase.from("commandes").update({ source_campagne: sourceCampagne }).eq("id", commande.id);
     if (erreurSource) console.error("[/api/commande] source de campagne non enregistrée :", erreurSource.message);
+  }
+
+  // Parrainage : si le client est arrivé par le lien d'un ami (et que son numéro n'a jamais commandé), la commande est rattachée à son
+  // parrain. Jamais bloquant (migration pas encore passée, code inconnu…) : la commande passe toujours.
+  const codeParrain = normaliserCodeParrainage(body.codeParrain);
+  if (codeParrain) {
+    try {
+      await enregistrerParrainage(supabase, { code: codeParrain, filleulTelephone: telephone, commandeId: commande.id });
+    } catch (e) {
+      console.error("[/api/commande] parrainage non enregistré :", e);
+    }
   }
 
   // Verrouille les tampons demandés au profit de CETTE commande, pour

@@ -43,6 +43,8 @@ export interface CommandeCuisine {
   origineCaisse: boolean;
   /** Faux = le ticket client n'est pas encore sorti (commande du site ou du téléphone sur place / à emporter) : à proposer à la remise. */
   ticketClientImprime: boolean;
+  /** Code de parrainage du client (lien `3sauces.fr/inviter/CODE`) pour le message WhatsApp de la caissière ; null / absent si inconnu. */
+  codeParrainage?: string | null;
 }
 
 /** Statuts journalisables dans `commandes_evenements` — jamais "en_attente" (état initial automatique, pas une action). */

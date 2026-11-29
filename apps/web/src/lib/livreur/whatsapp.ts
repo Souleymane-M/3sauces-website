@@ -1,6 +1,5 @@
 import { formaterTelephonePourWhatsapp } from "@/lib/telephone";
-import { dateMayotteIso } from "@/lib/commande-publique/creneau";
-import { offreCanetteActive } from "@/lib/commande-publique/offre-canette";
+import { astuceCommanderTot, avecParrainage, commandePasseeTard, invitationLivraisonHorsSite } from "@/lib/messages-whatsapp-client";
 import type { LivraisonAssignee } from "./types";
 
 /** "#0001", "#0042" — même format que sur les tickets, pour que le client reconnaisse immédiatement sa commande. */
@@ -42,10 +41,12 @@ export function construireMessageDepart(livraison: LivraisonAssignee): string {
   const prenom = prenomClient(livraison);
   const salutation = prenom ? `Bonjour ${prenom}` : "Bonjour";
   const base = `${salutation}, c'est 3 Sauces, je suis en route avec ta commande ${formaterNumeroCommande(livraison.numero)}, retrouve-moi ${pointDeRdv(livraison)} dans quelques minutes 🛵`;
-  // Client qui n'a jamais commandé sur le site : une phrase pour l'y inviter (demande du patron, 2026-11-29).
-  if (livraison.dejaCommandeSurSite) return base;
-  const avantage = offreCanetteActive(dateMayotteIso()) ? " : 1 canette OFFERTE dès 10 € payés 🎁" : " 🎁";
-  return `${base}\nLa prochaine fois, commande sur 3sauces.fr${avantage} https://3sauces.fr/?src=whatsapp-livraison`;
+  // Commande passée hors site : on invite à commander sur le site (promo du moment + points de fidélité).
+  // Dans tous les cas, le parrainage est proposé (tout client qui a déjà commandé peut parrainer un ami).
+  if (livraison.horsSite) return avecParrainage(`${base}\n${invitationLivraisonHorsSite()}`, livraison.codeParrainage);
+  // Commande du site passée tard (moins de 1 h 30 avant la livraison) : astuce « commande plus tôt ».
+  if (commandePasseeTard(livraison.creeLe, livraison.heureSouhaitee)) return avecParrainage(`${base}\n${astuceCommanderTot()}`, livraison.codeParrainage);
+  return avecParrainage(base, livraison.codeParrainage);
 }
 
 /**

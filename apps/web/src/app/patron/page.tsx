@@ -43,6 +43,7 @@ import { listerHistoriqueTiroir } from "@/lib/caisse/tiroir";
 import { CompteurCreneaux } from "@/components/caisse/compteur-creneaux";
 import { EnDirectApp } from "@/components/patron/en-direct-app";
 import { AudienceSiteApp } from "@/components/patron/audience-site-app";
+import { ParrainagesApp } from "@/components/patron/parrainages-app";
 import { TiroirCaissePatronApp } from "@/components/patron/tiroir-caisse-patron-app";
 import { InscriptionsApp } from "@/components/patron/inscriptions-app";
 import { RelanceApp } from "@/components/patron/relance-app";
@@ -170,6 +171,11 @@ export default async function PatronPage() {
             id: "audience",
             label: "Audience du site",
             contenu: <AudienceSiteApp />,
+          },
+          {
+            id: "parrainages",
+            label: "Parrainages",
+            contenu: <ParrainagesApp />,
           },
           {
             id: "caisse",

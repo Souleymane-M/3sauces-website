@@ -236,6 +236,8 @@ export interface Database {
           email: string | null;
           /** Date à laquelle le client a cliqué sur le lien de confirmation reçu par email — null = compte non activé (récompenses verrouillées). */
           email_confirme_le: string | null;
+          /** Code du lien de parrainage (3sauces.fr/inviter/CODE), créé à la première utilisation — migration 20261128100000. */
+          code_parrainage: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -246,6 +248,7 @@ export interface Database {
           montant_cumule?: number;
           email?: string | null;
           email_confirme_le?: string | null;
+          code_parrainage?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["clients"]["Insert"]>;
         Relationships: [];
@@ -343,6 +346,8 @@ export interface Database {
           nb_canettes_offertes: number;
           /** Vrai = offre spéciale : cette commande ne rapporte aucun point de fidélité (migration 20261126090000). */
           sans_points: boolean;
+          /** Moment où les points de cette commande ont été crédités (le lendemain, une fois livrée/remise et payée) — migration 20261128110000 ; null = pas encore. */
+          points_credites_le: string | null;
           /** Part du montant payé qui compte pour les points de fidélité (1 = normal, 0,5 = offre canette) — migration 20261127110000. */
           taux_points: number;
           mode_prise: string | null;
@@ -682,6 +687,32 @@ export interface Database {
         Relationships: [];
       };
 
+      parrainages: {
+        Row: {
+          id: number;
+          parrain_telephone: string;
+          filleul_telephone: string;
+          commande_id: string;
+          cree_le: string;
+          statut: "en_attente" | "recompense";
+          recompense_le: string | null;
+          points_filleul: number;
+          points_parrain: number;
+          /** Points de fidélité gagnés en plus par le filleul (doublement de sa 1re commande) — migration 20261128120000. */
+          bonus_filleul: number;
+        };
+        Insert: {
+          parrain_telephone: string;
+          filleul_telephone: string;
+          commande_id: string;
+          statut?: "en_attente" | "recompense";
+          points_filleul?: number;
+          points_parrain?: number;
+        };
+        Update: Partial<Database["public"]["Tables"]["parrainages"]["Insert"]>;
+        Relationships: [];
+      };
+
       visites_site: {
         Row: {
           visiteur: string;
@@ -928,6 +959,10 @@ export interface Database {
       purger_suivi_site: {
         Args: Record<string, never>;
         Returns: void;
+      };
+      crediter_points_de_la_veille: {
+        Args: Record<string, never>;
+        Returns: number;
       };
       decrementer_stocks_produits: {
         Args: { items: { produitId: string; quantite: number }[] };
