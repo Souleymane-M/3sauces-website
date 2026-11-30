@@ -11,7 +11,7 @@ import { GROUPE_ACCOMPAGNEMENT_COMBINABLE, GROUPE_ACCOMPAGNEMENT_EXCLUSIF } from
 import {
   MONTANT_REDUCTION_SANS_BOISSON,
   MONTANT_SUPPLEMENT_SALADE_ET_BOISSON,
-  NOM_PRODUIT_MENU_ETUDIANT,
+  boissonObligatoire,
 } from "@/lib/commande-publique/types";
 import { nomSansMultiplicateur } from "@/lib/pieces-produit";
 
@@ -129,7 +129,7 @@ export function ViandeModalPublique({
   const demandeViande = !produit.viandeImposee && produit.nbViandesMax > 0;
   // Le Menu Étudiant n'est jamais éligible à "Sans boisson" — décision
   // explicite du patron, malgré `canetteIncluse: true`.
-  const proposeSansBoisson = produit.canetteIncluse && produit.nom !== NOM_PRODUIT_MENU_ETUDIANT;
+  const proposeSansBoisson = produit.canetteIncluse && !boissonObligatoire(produit.nom);
   // Section boisson affichée dès qu'il y a une vraie décision à prendre :
   // toujours pour les formules optionnelles (même avec 1 seule saveur, il
   // faut pouvoir choisir "aucune"), seulement s'il y a plusieurs saveurs

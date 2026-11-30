@@ -76,13 +76,18 @@ export const NOM_EAU_FORMULE_PLAT = "Eau 50cl";
  * aucun supplément quand le client en prend une, 1,50 € de moins s'il la refuse. Ailleurs (Tacos, Barquette, Bowl) le prix de la carte
  * est celui SANS boisson, +1,50 € si elle est ajoutée ; le Menu Étudiant n'a jamais de supplément ni de réduction.
  */
+/** Formules dont la canette est obligatoire et le prix fixe : jamais de « sans boisson », ni réduction, ni supplément (Menu Étudiant, 1/2 poulet grillé). */
+export function boissonObligatoire(nom: string): boolean {
+  return nom === NOM_PRODUIT_MENU_ETUDIANT || nom === NOM_PRODUIT_FORMULE_POULET;
+}
+
 export function ajustementBoissonFormule(
   produit: { categorie: string; canetteIncluse: boolean; nom: string },
   sansBoisson: boolean,
   boissonIncluse: string | null = null,
   boissons50cl: { nom: string; prix: number }[] = []
 ): number {
-  if (!produit.canetteIncluse || produit.nom === NOM_PRODUIT_MENU_ETUDIANT) return 0;
+  if (!produit.canetteIncluse || boissonObligatoire(produit.nom)) return 0;
   if (produit.categorie === "plat_du_jour") return sansBoisson ? -MONTANT_REDUCTION_SANS_BOISSON : 0;
   return sansBoisson ? 0 : supplementBoissonFormule(boissonIncluse, boissons50cl);
 }

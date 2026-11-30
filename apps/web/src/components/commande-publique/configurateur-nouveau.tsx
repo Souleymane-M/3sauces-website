@@ -8,7 +8,7 @@ import {
   MONTANT_OIGNONS_FRITS,
   supplementBoissonFormule,
   ajustementBoissonFormule,
-  NOM_PRODUIT_MENU_ETUDIANT,
+  boissonObligatoire,
 } from "@/lib/commande-publique/types";
 import { nomSansMultiplicateur } from "@/lib/pieces-produit";
 import type { AccompagnementPublique, ExtrasChoisis } from "./viande-modal-publique";
@@ -169,7 +169,7 @@ export function ConfigurateurNouveau({
   const [accompagnementsChoisis, setAccompagnementsChoisis] = useState<string[]>(initial?.accompagnements ?? []);
 
   const demandeViande = !produit.viandeImposee && produit.nbViandesMax > 0;
-  const proposeSansBoisson = produit.canetteIncluse && produit.nom !== NOM_PRODUIT_MENU_ETUDIANT;
+  const proposeSansBoisson = produit.canetteIncluse && !boissonObligatoire(produit.nom);
   const demandeChoixBoisson = produit.canetteIncluse && (proposeSansBoisson || saveurs.length > 1);
   const demandeSaladeOuBoisson = produit.saladeOuBoisson;
   // Boissons 50 cl au choix à la place de la canette : formules snack seulement (le Menu Étudiant garde sa canette).

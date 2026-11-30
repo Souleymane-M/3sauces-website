@@ -16,6 +16,7 @@ import {
   NOM_EAU_FORMULE_PLAT,
   MONTANT_SUPPLEMENT_SALADE_ET_BOISSON,
   NOM_PRODUIT_MENU_ETUDIANT,
+  boissonObligatoire,
 } from "@/lib/commande-publique/types";
 import {
   construireHeureSouhaiteeUtc,
@@ -320,7 +321,7 @@ async function validerLignesCommande(
       if (!produit.canette_incluse) {
         throw new ErreurValidation(`Pas de canette incluse sur ${produit.nom}, rien à retirer.`);
       }
-      if (produit.nom === NOM_PRODUIT_MENU_ETUDIANT) {
+      if (boissonObligatoire(produit.nom)) {
         throw new ErreurValidation(`"Sans boisson" n'est pas proposé sur ${produit.nom}.`);
       }
       if (boissonIncluse !== null) {

@@ -29,6 +29,7 @@ import {
   NOM_EAU_FORMULE_PLAT,
   MONTANT_SUPPLEMENT_SALADE_ET_BOISSON,
   NOM_PRODUIT_MENU_ETUDIANT,
+  boissonObligatoire,
 } from "@/lib/commande-publique/types";
 import type { LigneCommande } from "@/lib/caisse/types";
 import { compterPlatsGroupes, SEUIL_MINIMUM_GROUPE, SEUIL_MINIMUM_PLAT, totauxParPlat } from "@/lib/plats";
@@ -525,7 +526,7 @@ export async function POST(request: Request) {
     // incluse de cette formule — jamais déduit de `boissonIncluse === null`.
     const sansBoisson = ligneBrute.sansBoisson === true;
     if (sansBoisson) {
-      if (!produit.canette_incluse) {
+      if (!produit.canette_incluse || boissonObligatoire(produit.nom)) {
         return NextResponse.json(
           { error: `Pas de canette incluse sur ${produit.nom}, rien à retirer.` },
           { status: 400 }
