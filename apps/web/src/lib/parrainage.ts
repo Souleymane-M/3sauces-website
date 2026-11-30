@@ -58,6 +58,41 @@ export async function obtenirCodesParrainage(telephones: (string | null)[]): Pro
   return resultat;
 }
 
+/**
+ * Clients déjà venus : ceux qui ont au moins une commande (non annulée) plus ancienne que la commande en cours. Règle du patron
+ * (2026-11-30) : le message de parrainage n'est donné qu'à ces clients, jamais à un nouveau client le jour de sa première commande.
+ * Renvoie les numéros (9 derniers chiffres) concernés.
+ */
+export async function clientsDejaVenus(items: { telephone: string | null; creeLe: string }[]): Promise<Set<string>> {
+  const resultat = new Set<string>();
+  const valides = items.filter((i): i is { telephone: string; creeLe: string } => !!i.telephone);
+  if (valides.length === 0) return resultat;
+  const supabase = createServiceSupabaseClient();
+  const variantes = [...new Set(valides.flatMap((i) => variantesTelephone(i.telephone)))];
+  const { data, error } = await supabase.from("commandes").select("client_telephone, created_at").in("client_telephone", variantes).neq("statut", "annulee");
+  if (error) return resultat;
+  const premiere = new Map<string, string>();
+  for (const c of data ?? []) {
+    if (!c.client_telephone) continue;
+    const k = cle9(c.client_telephone);
+    const actuelle = premiere.get(k);
+    if (!actuelle || c.created_at < actuelle) premiere.set(k, c.created_at);
+  }
+  for (const i of valides) {
+    const k = cle9(i.telephone);
+    const d = premiere.get(k);
+    if (d && d < i.creeLe) resultat.add(k);
+  }
+  return resultat;
+}
+
+/** Codes de parrainage des seuls clients déjà venus (voir `clientsDejaVenus`) : un nouveau client n'en reçoit pas à sa première commande. */
+export async function obtenirCodesParrainageClientsConnus(items: { telephone: string | null; creeLe: string }[]): Promise<Map<string, string>> {
+  const connus = await clientsDejaVenus(items);
+  const telephones = items.filter((i) => i.telephone && connus.has(cle9(i.telephone))).map((i) => i.telephone);
+  return obtenirCodesParrainage(telephones);
+}
+
 /** Parrain d'un code : numéro enregistré et prénom (jamais le nom de famille). null si le code n'existe pas. */
 export async function trouverParrain(supabase: Supabase, code: string): Promise<{ telephone: string; prenom: string | null } | null> {
   const { data } = await supabase.from("clients").select("telephone, prenom").eq("code_parrainage", code).maybeSingle();

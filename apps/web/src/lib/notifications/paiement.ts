@@ -5,43 +5,40 @@ import { nomSansMultiplicateur } from "@/lib/pieces-produit";
 import {
   MONTANT_RECOMPENSE,
   NB_TAMPONS_RECOMPENSE,
-  SEUIL_TAMPON,
   calculerProgressionCommande,
   formaterEuros,
-  progressionTampons,
 } from "@/lib/fidelite/regles";
 import { compterTamponsDisponibles } from "@/lib/fidelite/tampons";
 import { envoyerEmail } from "./email";
 import { construireEmailClientHtml } from "./template";
 
 /**
- * Points de fidélité de la commande, pour le message « commande reçue » : avant paiement, ce qu'elle va rapporter ;
- * déjà payée (en ligne), ce qu'elle vient de rapporter et le total. Le montant stocké est net des points utilisés.
+ * Points de fidélité de la commande, pour le message « commande reçue » ou « paiement confirmé ». Règle du restaurant : les points
+ * sont crédités LE LENDEMAIN, une fois la commande payée et livrée / remise (jamais au paiement). Le montant stocké est net des
+ * points utilisés ; avec une canette offerte, seule la moitié compte (taux 0,5) ; une offre spéciale ne rapporte aucun point.
  */
-async function construireBlocPoints(telephone: string, montantNet: number, dejaPayee: boolean): Promise<string> {
+async function construireBlocPoints(telephone: string, montantNet: number, tauxPoints: number, sansPoints: boolean): Promise<string> {
   const supabase = createServiceSupabaseClient();
   const [solde, { data: clientRow }] = await Promise.all([
     compterTamponsDisponibles(supabase, telephone),
     supabase.from("clients").select("montant_cumule").eq("telephone", telephone).maybeSingle(),
   ]);
-  if (!clientRow) return "";
-  const cumul = clientRow.montant_cumule ?? 0;
-  const avant = dejaPayee ? (((cumul - montantNet) % SEUIL_TAMPON) + SEUIL_TAMPON) % SEUIL_TAMPON : cumul;
-  const progression = calculerProgressionCommande(montantNet, avant, solde.nombre, 0);
-  const total = progressionTampons(cumul, solde.nombre);
+  const cumul = clientRow?.montant_cumule ?? 0;
+  const progression = calculerProgressionCommande(sansPoints ? 0 : montantNet * tauxPoints, cumul, solde.nombre, 0);
   const pts = (n: number) => `${n} point${n > 1 ? "s" : ""}`;
   const manque = NB_TAMPONS_RECOMPENSE - (Math.floor(cumul / MONTANT_RECOMPENSE) % NB_TAMPONS_RECOMPENSE);
-  const resteProchainPoint = MONTANT_RECOMPENSE - (cumul % MONTANT_RECOMPENSE);
 
   const lignes: string[] = [];
-  if (progression.tamponsGagnes > 0) {
+  if (sansPoints) {
+    lignes.push(`🎁 Cette offre spéciale ne rapporte pas de points de fidélité.`);
+  } else if (progression.tamponsGagnes > 0) {
     lignes.push(
-      dejaPayee
-        ? `🎁 Cette commande vient de te rapporter ${pts(progression.tamponsGagnes)} de fidélité : tu en as maintenant ${total}.`
-        : `🎁 Cette commande te rapporte ${pts(progression.tamponsGagnes)} de fidélité, ${progression.tamponsGagnes > 1 ? "ajoutés" : "ajouté"} dès qu'elle est payée.`
+      `🎁 Cette commande te rapportera ${pts(progression.tamponsGagnes)} de fidélité, ${progression.tamponsGagnes > 1 ? "ajoutés" : "ajouté"} demain, une fois ta commande confirmée.`
     );
+  } else if (tauxPoints < 1) {
+    lignes.push(`🎁 Avec la canette offerte, 20 € payés = 1 point de fidélité. Cette commande te rapproche du prochain point.`);
   } else {
-    lignes.push(`🎁 Plus que ${formaterEuros(dejaPayee ? resteProchainPoint : progression.resteProchainTampon)} pour gagner un point de fidélité.`);
+    lignes.push(`🎁 Plus que ${formaterEuros(progression.resteProchainTampon)} pour gagner un point de fidélité.`);
   }
   lignes.push(
     solde.nombre > 0
@@ -92,7 +89,7 @@ export async function notifierCommandeRecue(commandeId: string, payeeEnLigne: bo
   const supabase = createServiceSupabaseClient();
   const { data: commande, error } = await supabase
     .from("commandes")
-    .select("numero, montant, contenu, client_telephone, prenom, canal, mode_paiement")
+    .select("numero, montant, contenu, client_telephone, prenom, canal, mode_paiement, taux_points, sans_points")
     .eq("id", commandeId)
     .maybeSingle();
 
@@ -118,7 +115,7 @@ export async function notifierCommandeRecue(commandeId: string, payeeEnLigne: bo
       .maybeSingle();
 
     if (client?.email) {
-      const blocPoints = await construireBlocPoints(commande.client_telephone, Number(commande.montant), payeeEnLigne).catch(() => "");
+      const blocPoints = await construireBlocPoints(commande.client_telephone, Number(commande.montant), Number(commande.taux_points ?? 1), commande.sans_points === true).catch(() => "");
       envois.push(
         envoyerEmail(
           client.email,

@@ -124,7 +124,7 @@ export function supplementBoissonFormule(boissonIncluse: string | null, boissons
 }
 /** Seule formule à canette incluse jamais éligible à "Sans boisson" — décision explicite du patron. */
 export const NOM_PRODUIT_MENU_ETUDIANT = "Menu Étudiant";
-/** Formule test « 1/2 poulet grillé + frites + salade + 1 canette » à 13 € (commande avant 11 h, 20 par jour). */
+/** Formule test « 1/2 poulet grillé + frites + salade + 1 canette » à 13 € (commande avant 12 h, 20 par jour). */
 export const NOM_PRODUIT_FORMULE_POULET = "1/2 poulet grillé";
 
 export interface ParametresLivraisonPublic {

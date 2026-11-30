@@ -28,10 +28,10 @@ export const VISUELS_OFFRES: readonly VisuelOffre[] = [
   {
     debut: "2026-11-30",
     fin: "2026-12-12",
-    avantHeure: 11,
+    avantHeure: 12,
     carre: "/offres/poulet-grille-carre.jpg",
     paysage: "/offres/poulet-grille-paysage.jpg",
-    alt: "Nouveau : 1/2 poulet grillé, frites, salade et une canette pour 13 €. Quantité limitée, commande avant 11 h sur 3sauces.fr.",
+    alt: "Nouveau : 1/2 poulet grillé, frites, salade et une canette pour 13 €. Quantité limitée, commande avant 12 h sur 3sauces.fr.",
     produit: "1/2 poulet grillé",
   },
 ];

@@ -7,7 +7,7 @@ import { notifierPaiementConfirme, notifierLivraisonNonEffectuee, notifierPaieme
 import type { LigneCommande } from "@/lib/caisse/types";
 import type { PalierGroupe } from "@/lib/commande-publique/groupe-priorite";
 import { dateMayotteIso, plageJourMayotteUtc } from "@/lib/commande-publique/creneau";
-import { obtenirCodesParrainage } from "@/lib/parrainage";
+import { obtenirCodesParrainageClientsConnus } from "@/lib/parrainage";
 import type { EtatScan, LivraisonAssignee, LivraisonDisponible, PaiementDeclare } from "./types";
 
 /**
@@ -64,7 +64,7 @@ export async function listerLivraisonsAssignees(livreurId: string): Promise<Livr
     throw new Error(`Impossible de charger les commandes : ${erreurCommandes.message}`);
   }
 
-  const codes = await obtenirCodesParrainage((commandes ?? []).map((c) => c.client_telephone));
+  const codes = await obtenirCodesParrainageClientsConnus((commandes ?? []).map((c) => ({ telephone: c.client_telephone, creeLe: c.created_at })));
   const livraisonsAssignees: LivraisonAssignee[] = (commandes ?? []).map((c) => ({
     id: c.id,
     numero: c.numero,
@@ -135,7 +135,7 @@ export async function listerLivraisonsEnAttente(livreurId: string): Promise<Livr
   }
   const exclusParCommande = new Map((livraisons ?? []).map((l) => [l.commande_id, l.livreur_exclu_id]));
 
-  const codesAttente = await obtenirCodesParrainage(commandes.map((c) => c.client_telephone));
+  const codesAttente = await obtenirCodesParrainageClientsConnus(commandes.map((c) => ({ telephone: c.client_telephone, creeLe: c.created_at })));
   const resultats: LivraisonDisponible[] = commandes.map((c) => ({
     id: c.id,
     numero: c.numero,
@@ -354,7 +354,7 @@ export async function lireEtatScan(qrCode: string, livreurId: string): Promise<E
     return { type: "annulee" };
   }
 
-  const codesScan = await obtenirCodesParrainage([commande.client_telephone]);
+  const codesScan = await obtenirCodesParrainageClientsConnus([{ telephone: commande.client_telephone, creeLe: commande.created_at }]);
   const livraisonAssignee: LivraisonAssignee = {
     id: commande.id,
     numero: commande.numero,

@@ -190,7 +190,7 @@ export function CommandeNouvelleApp({
   const router = useRouter();
 
   const aujourdHui = useMemo(() => dateMayotteIso(), []);
-  // Heure de Mayotte (minutes depuis minuit), rafraîchie chaque minute : heure limite des produits (ex. formule poulet avant 11 h) et visuels du jour.
+  // Heure de Mayotte (minutes depuis minuit), rafraîchie chaque minute : heure limite des produits (ex. formule poulet avant 12 h) et visuels du jour.
   const [minutesMayotte, setMinutesMayotte] = useState(() => heureActuelleMayotteMinutes());
   useEffect(() => {
     const t = setInterval(() => setMinutesMayotte(heureActuelleMayotteMinutes()), 30_000);
@@ -719,7 +719,7 @@ export function CommandeNouvelleApp({
     suivreEvenement("mode_choisi");
   }
 
-  /** Heure limite dépassée pour ce produit (commande du jour, ex. formule poulet avant 11 h) : plus commandable aujourd'hui. */
+  /** Heure limite dépassée pour ce produit (commande du jour, ex. formule poulet avant 12 h) : plus commandable aujourd'hui. */
   function produitFerme(produit: ProduitPublic): boolean {
     return !!produit.commandeAvantHeure && dateCommande === aujourdHui && minutesMayotte >= produit.commandeAvantHeure * 60;
   }
@@ -1543,7 +1543,7 @@ export function CommandeNouvelleApp({
         </div>
       ) : formulePouletOuverte ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
-          🍗 NOUVEAU : 1/2 poulet grillé + frites + salade + canette = 13 € · quantité limitée, commande avant 11 h
+          🍗 NOUVEAU : 1/2 poulet grillé + frites + salade + canette = 13 € · quantité limitée, commande avant 12 h
         </div>
       ) : offreCadeauActive(aujourdHui) ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
