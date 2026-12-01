@@ -46,6 +46,7 @@ import { CreneauPicker } from "./creneau-picker";
 import { DatePicker } from "./date-picker";
 import { CarteFidelite } from "./carte-fidelite";
 import { MONTANT_RECOMPENSE, NB_TAMPONS_RECOMPENSE, calculerProgressionCommande, progressionTampons, texteProgressionCommande } from "@/lib/fidelite/regles";
+import { nomsNouveautesDuJour } from "@/lib/commande-publique/nouveautes";
 import { MENUS_POUR_UN_OFFERT, REDUCTION_MENU_OFFERT, nombreMenusOfferts, offreMenuEtudiantOuverte } from "@/lib/commande-publique/offre-menu-etudiant";
 import { visuelOffreDuJour } from "@/lib/commande-publique/visuels-offres";
 import { MONTANT_PAR_CANETTE_OFFERTE, nombreCanettesOffertes, offreCanetteActive, TAUX_POINTS_AVEC_CANETTE } from "@/lib/commande-publique/offre-canette";
@@ -196,8 +197,6 @@ export function CommandeNouvelleApp({
     const t = setInterval(() => setMinutesMayotte(heureActuelleMayotteMinutes()), 30_000);
     return () => clearInterval(t);
   }, []);
-  const formulePoulet = produits.find((p) => p.nom === NOM_PRODUIT_FORMULE_POULET);
-  const formulePouletOuverte = !!formulePoulet && formulePoulet.stockJour !== 0 && !(formulePoulet.commandeAvantHeure && minutesMayotte >= formulePoulet.commandeAvantHeure * 60);
   const visuelCandidat = visuelOffreDuJour(aujourdHui, minutesMayotte);
   const visuelDuJour =
     visuelCandidat && (!visuelCandidat.produit || produits.some((p) => p.nom === visuelCandidat.produit && p.stockJour !== 0)) ? visuelCandidat : null;
@@ -434,6 +433,11 @@ export function CommandeNouvelleApp({
   // ---- Catalogue organisé en 4 onglets -----------------------------------
   const menusSpeciaux = useMemo(() => produits.filter((p) => p.categorie === "menu_special"), [produits]);
   const platsDuJour = useMemo(() => produits.filter((p) => p.categorie === "plat_du_jour"), [produits]);
+  /** Rubrique « NOUVEAUTÉ » : produits de la carte listés dans `nouveautes.ts` pour la période du jour. */
+  const nouveautes = useMemo(() => {
+    const noms = nomsNouveautesDuJour(aujourdHui);
+    return produits.filter((p) => noms.includes(p.nom));
+  }, [produits, aujourdHui]);
   const groupes = useMemo(() => {
     const snacking = produits.filter((p) => p.categorie === "snacking");
     const nomMin = (p: ProduitPublic) => p.nom.toLowerCase();
@@ -730,7 +734,13 @@ export function CommandeNouvelleApp({
     setOnglet(onglet);
     const produit = produits.find((p) => p.nom === nomProduit);
     if (produit && produit.stockJour !== 0 && !produitFerme(produit)) setProduitEnSelection(produit);
-    if (typeof window !== "undefined") window.scrollTo({ top: 0 });
+    if (typeof window === "undefined") return;
+    if (produit && produitFerme(produit)) {
+      // Plus commandable aujourd'hui : on montre la carte NOUVEAUTÉ, qui explique l'heure limite, au lieu de ne rien faire.
+      window.setTimeout(() => document.querySelector(".carte-nouveaute")?.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+    } else {
+      window.scrollTo({ top: 0 });
+    }
   }
 
   function ouvrirMenusDepuisVisuel() {
@@ -1168,46 +1178,56 @@ export function CommandeNouvelleApp({
     );
   }
 
+  /** Carte d'un produit (nom, prix, description, heure limite, bouton « Ajouter ») ; `nouveaute` ajoute le bandeau animé « NOUVEAUTÉ ». */
+  function carteProduit(produit: ProduitPublic, nouveaute: boolean = false) {
+    const ferme = produitFerme(produit);
+    const epuise = produit.stockJour === 0 || ferme;
+    const q = quantiteProduit(produit.id);
+    return (
+      <div
+        key={produit.id}
+        className={`overflow-hidden rounded-xl bg-white shadow-sm ${nouveaute ? "carte-nouveaute border-2 border-[#F2A53B]" : "border border-gray-300"}`}
+      >
+        {nouveaute && (
+          <div className="bandeau-nouveaute px-3 py-1.5 text-center text-sm font-black tracking-widest text-gray-900">✨ NOUVEAUTÉ ✨</div>
+        )}
+        <div className="space-y-1 p-3">
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-lg font-extrabold leading-tight text-gray-900">{produit.nom}</p>
+            <p className="whitespace-nowrap text-lg font-extrabold" style={{ color: ROUGE }}>
+              {euros(produit.prix)}
+            </p>
+          </div>
+          {produit.description && <p className="text-sm text-gray-800">{produit.description}</p>}
+          {produit.commandeAvantHeure && (
+            <p className="text-sm font-bold" style={{ color: ferme ? "#B91C1C" : "#8B2020" }}>
+              {ferme ? `Plus disponible aujourd'hui : commande avant ${produit.commandeAvantHeure} h` : `Commande avant ${produit.commandeAvantHeure} h`}
+            </p>
+          )}
+          {produit.stockJour === 0 && !ferme && <p className="text-sm font-bold text-red-700">Épuisé aujourd&apos;hui</p>}
+          {produit.stockJour !== null && produit.stockJour > 0 && produit.stockJour <= 3 && !ferme && (
+            <p className="text-sm font-bold text-orange-700">Plus que {produit.stockJour} !</p>
+          )}
+          <button
+            type="button"
+            onClick={() => surClicProduit(produit)}
+            disabled={epuise}
+            className="mt-2 w-full rounded-lg py-3 text-base font-extrabold text-white active:scale-[0.99] disabled:opacity-40"
+            style={{ backgroundColor: ROUGE }}
+          >
+            {q > 0 ? `Ajouter encore (déjà ×${q})` : "Ajouter"}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   function contenuOnglet() {
     if (ongletActif === "plats") {
       return (
         <div className="space-y-4">
-          {platsDuJour.map((produit) => {
-            const ferme = produitFerme(produit);
-            const epuise = produit.stockJour === 0 || ferme;
-            const q = quantiteProduit(produit.id);
-            return (
-              <div key={produit.id} className="overflow-hidden rounded-xl border border-gray-300 bg-white shadow-sm">
-                <div className="space-y-1 p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-lg font-extrabold leading-tight text-gray-900">{produit.nom}</p>
-                    <p className="whitespace-nowrap text-lg font-extrabold" style={{ color: ROUGE }}>
-                      {euros(produit.prix)}
-                    </p>
-                  </div>
-                  {produit.description && <p className="text-sm text-gray-800">{produit.description}</p>}
-                  {produit.commandeAvantHeure && (
-                    <p className="text-sm font-bold" style={{ color: ferme ? "#B91C1C" : "#8B2020" }}>
-                      {ferme ? `Plus disponible aujourd'hui : commande avant ${produit.commandeAvantHeure} h` : `Commande avant ${produit.commandeAvantHeure} h`}
-                    </p>
-                  )}
-                  {produit.stockJour === 0 && !ferme && <p className="text-sm font-bold text-red-700">Épuisé aujourd&apos;hui</p>}
-                  {produit.stockJour !== null && produit.stockJour > 0 && produit.stockJour <= 3 && !ferme && (
-                    <p className="text-sm font-bold text-orange-700">Plus que {produit.stockJour} !</p>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => surClicProduit(produit)}
-                    disabled={epuise}
-                    className="mt-2 w-full rounded-lg py-3 text-base font-extrabold text-white active:scale-[0.99] disabled:opacity-40"
-                    style={{ backgroundColor: ROUGE }}
-                  >
-                    {q > 0 ? `Ajouter encore (déjà ×${q})` : "Ajouter"}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+          {/* Une nouveauté est déjà montrée en haut du menu : jamais deux fois la même carte. */}
+          {platsDuJour.filter((p) => !nouveautes.includes(p)).map((produit) => carteProduit(produit))}
           {blocBoissons()}
         </div>
       );
@@ -1507,6 +1527,29 @@ export function CommandeNouvelleApp({
           🤝 {parrainActif.prenom ? `${parrainActif.prenom} t'invite chez 3 Sauces !` : "Quelqu'un t'invite chez 3 Sauces !"} Passe ta 1ʳᵉ commande de 10 € ou plus : tes points de fidélité sont doublés.
         </div>
       )}
+      {/* Un seul bandeau à la fois (moins de distraction) : l'offre du jour la plus forte, sinon la canette, sinon la fidélité. Toujours au-dessus du visuel. */}
+      {offreMenuOuverte ? (
+        <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
+          🎁 AUJOURD&apos;HUI SEULEMENT : 3 Menus Étudiants achetés = le 4ᵉ OFFERT !
+        </div>
+      ) : offreCadeauActive(aujourdHui) ? (
+        <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
+          🎁 Aujourd&apos;hui seulement, sur 3sauces.fr : une BOX OFFERTE (3 ailes grillées + frites + 2 sauces au choix) par tranche de {SEUIL_OFFRE_CADEAU} € d&apos;achats
+        </div>
+      ) : pointsDoublesPossibles(aujourdHui) ? (
+        <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
+          🎁 Aujourd&apos;hui seulement, sur 3sauces.fr : points de fidélité DOUBLÉS pour tous nos clients
+        </div>
+      ) : offreCanetteActive(aujourdHui) ? (
+        <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
+          🎁 Jusqu&apos;au 12 décembre, sur 3sauces.fr : 1 CANETTE OFFERTE par tranche de 10 € payés
+        </div>
+      ) : (
+        <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: VERT }}>
+          🎁 10 € dépensés = 1 point de fidélité · 10 points de fidélité = 10 € offerts
+        </div>
+      )}
+
       {visuelDuJour && vue === "menu" && mode === null ? (
         <div className="mx-auto flex max-w-3xl justify-center px-4 pt-3">
           {/* Un clic sur le visuel ouvre directement la composition du Menu Étudiant. */}
@@ -1535,33 +1578,6 @@ export function CommandeNouvelleApp({
           </button>
         </div>
       ) : null}
-
-      {/* Un seul bandeau à la fois (moins de distraction) : l'offre du jour la plus forte, sinon la canette, sinon la fidélité. */}
-      {visuelDuJour && vue === "menu" && mode === null ? null : offreMenuOuverte ? (
-        <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
-          🎁 AUJOURD&apos;HUI SEULEMENT : 3 Menus Étudiants achetés = le 4ᵉ OFFERT !
-        </div>
-      ) : formulePouletOuverte ? (
-        <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
-          🍗 NOUVEAU : 1/2 poulet grillé + frites + salade + canette = 13 € · quantité limitée, commande avant 12 h
-        </div>
-      ) : offreCadeauActive(aujourdHui) ? (
-        <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
-          🎁 Aujourd&apos;hui seulement, sur 3sauces.fr : une BOX OFFERTE (3 ailes grillées + frites + 2 sauces au choix) par tranche de {SEUIL_OFFRE_CADEAU} € d&apos;achats
-        </div>
-      ) : pointsDoublesPossibles(aujourdHui) ? (
-        <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
-          🎁 Aujourd&apos;hui seulement, sur 3sauces.fr : points de fidélité DOUBLÉS pour tous nos clients
-        </div>
-      ) : offreCanetteActive(aujourdHui) ? (
-        <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
-          🎁 Jusqu&apos;au 12 décembre, sur 3sauces.fr : 1 CANETTE OFFERTE par tranche de 10 € payés
-        </div>
-      ) : (
-        <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: VERT }}>
-          🎁 10 € dépensés = 1 point de fidélité · 10 points de fidélité = 10 € offerts
-        </div>
-      )}
 
       {vue === "menu" && (
         <div className="mx-auto max-w-lg px-4 pt-3">
@@ -1702,6 +1718,7 @@ export function CommandeNouvelleApp({
             <button type="button" onClick={changerMode} className="text-base font-bold text-gray-900 underline">
               ← Changer de mode ({enGroupe ? "plusieurs personnes" : "juste moi"})
             </button>
+            {nouveautes.map((produit) => carteProduit(produit, true))}
             {contenuOnglet()}
             <FooterLegal />
           </div>

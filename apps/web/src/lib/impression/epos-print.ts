@@ -404,10 +404,29 @@ function imprimerGroupeCategorieCuisine(b: ConstructeurTicket, lignes: LigneComm
   });
 }
 
+/**
+ * Bloc bien visible « BOISSON(S) OFFERTE(S) » sur le bon de cuisine (demande du patron, 2026-12-01) : la cuisine voit d'un coup d'œil
+ * quelle canette ou boisson offerte donner, avec sa saveur, au lieu de la chercher parmi les boissons payées.
+ */
+function imprimerBoissonsOffertesCuisine(b: ConstructeurTicket, lignes: LigneCommande[]): void {
+  const offertes = lignes.filter(estBoissonOfferte);
+  if (offertes.length === 0) return;
+  const total = offertes.reduce((t, l) => t + l.quantite, 0);
+  b.ligne("=".repeat(32), { align: "left", gras: false, taille: 1 });
+  b.ligne(` *** BOISSON${total > 1 ? "S" : ""} OFFERTE${total > 1 ? "S" : ""} *** `, { align: "center", gras: true, taille: 2, surligne: true });
+  for (const l of offertes) {
+    const nom = nomSansMultiplicateur(l.nom.replace(/\s*\(offerte[^)]*\)\s*/i, "").trim());
+    b.ligne(` ${l.quantite}x ${nom.toUpperCase()} `, { align: "left", gras: true, taille: 2, surligne: true });
+    if (l.saveurs && l.saveurs.length > 0) b.ligne(` ${l.saveurs.join(", ").toUpperCase()} `, { align: "left", gras: true, taille: 2, surligne: true }, "  ");
+  }
+  b.ligne("=".repeat(32), { align: "left", gras: false, taille: 1 });
+}
+
 /** Commande groupée (au moins une ligne avec `platIndex`) : un bloc "PLAT N" par convive plutôt qu'un classement par catégorie. */
 function imprimerArticlesCuisine(b: ConstructeurTicket, commandeComplete: CommandePourImpression): void {
   imprimerBoxOfferte(b, commandeComplete.lignes);
-  const commande = { ...commandeComplete, lignes: commandeComplete.lignes.filter((l) => !estLigneBox(l)) };
+  imprimerBoissonsOffertesCuisine(b, commandeComplete.lignes);
+  const commande = { ...commandeComplete, lignes: commandeComplete.lignes.filter((l) => !estLigneBox(l) && !estBoissonOfferte(l)) };
   const estGroupee = commande.lignes.some((l) => l.platIndex !== null);
   if (!estGroupee) {
     imprimerGroupeCategorieCuisine(b, commande.lignes);
