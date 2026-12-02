@@ -86,6 +86,12 @@ export async function clientsDejaVenus(items: { telephone: string | null; creeLe
   return resultat;
 }
 
+/** Vrai si cette commande est la toute première du client (aucune commande non annulée plus ancienne) : un nouveau client. */
+export async function estPremiereCommande(telephone: string, creeLe: string): Promise<boolean> {
+  const connus = await clientsDejaVenus([{ telephone, creeLe }]);
+  return !connus.has(cle9(telephone));
+}
+
 /** Codes de parrainage des seuls clients déjà venus (voir `clientsDejaVenus`) : un nouveau client n'en reçoit pas à sa première commande. */
 export async function obtenirCodesParrainageClientsConnus(items: { telephone: string | null; creeLe: string }[]): Promise<Map<string, string>> {
   const connus = await clientsDejaVenus(items);

@@ -3,7 +3,9 @@ import { createServiceSupabaseClient } from "@3sauces/supabase";
 import { FooterLegal } from "@/components/legal/footer-legal";
 import { dateMayotteIso } from "@/lib/commande-publique/creneau";
 import { LIBELLE_FIN_OFFRE_CANETTE, offreCanetteActive, offreCanetteComptoirActive } from "@/lib/commande-publique/offre-canette";
-import { obtenirCodesParrainageClientsConnus } from "@/lib/parrainage";
+import { estPremiereCommande, obtenirCodesParrainageClientsConnus } from "@/lib/parrainage";
+import { planAccesPourNouveauxActif } from "@/lib/commande-publique/plan-acces-nouveaux";
+import { PlanAcces } from "@/components/commande-publique/plan-acces";
 import { messageInvitationAmi } from "@/lib/parrainage-textes";
 import { compterTamponsDisponibles } from "@/lib/fidelite/tampons";
 import { MONTANT_RECOMPENSE, NB_TAMPONS_RECOMPENSE, calculerProgressionCommande, formaterEuros, progressionTampons } from "@/lib/fidelite/regles";
@@ -50,6 +52,7 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
   let messageParrainage: string | null = null;
   let rappelCanette: string | null = null;
   let messageInvitation: string | null = null;
+  let afficherPlan = false;
   if (commande) {
     const supabase = createServiceSupabaseClient();
     const { data } = await supabase
@@ -111,6 +114,15 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
       rappelCanette = offreCanetteComptoirActive(dateMayotteIso())
         ? `🎁 Pour ta prochaine commande : dès 10 € d'achat, 1 canette offerte, au restaurant ou sur 3sauces.fr, jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE}.`
         : `🎁 Pour ta prochaine commande : dès 10 € d'achat sur 3sauces.fr, 1 canette offerte, jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE}.`;
+    }
+
+    // Plan d'accès : montré automatiquement à tout nouveau client (1re commande, tout canal) pendant la période prévue.
+    if (data?.client_telephone && planAccesPourNouveauxActif(dateMayotteIso())) {
+      try {
+        afficherPlan = await estPremiereCommande(data.client_telephone, data.created_at);
+      } catch {
+        afficherPlan = false;
+      }
     }
 
     // Invitation à parrainer : seulement pour un client déjà venu avant cette commande (jamais le jour de sa 1re commande).
@@ -190,6 +202,7 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
           </a>
         </div>
       )}
+      {afficherPlan && <PlanAcces />}
       <Link href="/commander" className="mt-4 rounded bg-white px-4 py-2 text-sm font-semibold text-black">
         Nouvelle commande
       </Link>

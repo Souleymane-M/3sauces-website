@@ -9,6 +9,9 @@ import {
   formaterEuros,
 } from "@/lib/fidelite/regles";
 import { compterTamponsDisponibles } from "@/lib/fidelite/tampons";
+import { dateMayotteIso } from "@/lib/commande-publique/creneau";
+import { planAccesPourNouveauxActif } from "@/lib/commande-publique/plan-acces-nouveaux";
+import { estPremiereCommande } from "@/lib/parrainage";
 import { envoyerEmail } from "./email";
 import { construireEmailClientHtml } from "./template";
 
@@ -89,7 +92,7 @@ export async function notifierCommandeRecue(commandeId: string, payeeEnLigne: bo
   const supabase = createServiceSupabaseClient();
   const { data: commande, error } = await supabase
     .from("commandes")
-    .select("numero, montant, contenu, client_telephone, prenom, canal, mode_paiement, taux_points, sans_points")
+    .select("numero, montant, contenu, client_telephone, prenom, canal, mode_paiement, taux_points, sans_points, created_at")
     .eq("id", commandeId)
     .maybeSingle();
 
@@ -115,6 +118,13 @@ export async function notifierCommandeRecue(commandeId: string, payeeEnLigne: bo
       .maybeSingle();
 
     if (client?.email) {
+      // Plan d'accès : seulement pour un nouveau client (1re commande, tout canal), pendant la période prévue.
+      const nouveauClient =
+        planAccesPourNouveauxActif(dateMayotteIso()) && (await estPremiereCommande(commande.client_telephone, commande.created_at).catch(() => false));
+      const blocPlan = nouveauClient
+        ? `<p style="margin-top:20px;"><strong>📍 Où nous trouver</strong><br>Iloni – Dembéni, en face du collège et de l'école primaire d'Iloni</p>` +
+          `<p><img src="https://3sauces.fr/plan-acces-3sauces-email.png" alt="Plan d'accès : depuis le rond-point d'Iloni, route vers Chirongui, 3 Sauces est à côté de l'école primaire, après le pont" width="340" style="max-width:100%;height:auto;border-radius:12px;"></p>`
+        : "";
       const blocPoints = await construireBlocPoints(commande.client_telephone, Number(commande.montant), Number(commande.taux_points ?? 1), commande.sans_points === true).catch(() => "");
       envois.push(
         envoyerEmail(
@@ -130,7 +140,8 @@ export async function notifierCommandeRecue(commandeId: string, payeeEnLigne: bo
                   : "") +
               blocPoints +
               `<p>Pour être ${commande.canal === "livraison" ? "livré" : "servi"} à l'heure prévue, commande le plus tôt possible : plus tu commandes tôt, plus on est ponctuels.</p>` +
-              `<p>À très vite chez 3 Sauces !</p>`,
+              `<p>À très vite chez 3 Sauces !</p>` +
+              blocPlan,
             "Retourner sur le site"
           ),
           emailRestaurant ?? undefined
