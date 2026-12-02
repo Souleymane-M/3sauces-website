@@ -457,6 +457,8 @@ function imprimerLigneClient(b: ConstructeurTicket, l: LigneCommande): void {
     const surligne = detail.surligne === true || estBoisson;
     b.ligne(surligne ? ` ${detail.texte.toUpperCase()} ` : detail.texte, { gras: surligne, taille: 1, surligne }, "  ");
   }
+  // Offre « 2ᵉ demi-poulet à -50 % » : le client voit pourquoi cette formule est à moitié prix.
+  if (l.remise2e) b.ligne(" 2E DEMI-POULET A -50 % ", { gras: true, taille: 1, surligne: true }, "  ");
 }
 
 /**

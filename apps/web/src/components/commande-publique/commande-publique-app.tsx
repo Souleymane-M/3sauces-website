@@ -17,10 +17,10 @@ import type {
 import {
   NOM_PRODUIT_VIANDE_SUPPLEMENTAIRE,
   NOM_PRODUIT_SAUCE_SUPPLEMENTAIRE,
-  NOM_PRODUIT_MENU_ETUDIANT,
   MONTANT_REDUCTION_SANS_BOISSON,
   saveursFormule,
   ajustementBoissonFormule,
+  boissonObligatoire,
   MONTANT_SUPPLEMENT_SALADE_ET_BOISSON,
 } from "@/lib/commande-publique/types";
 import { LIEUX_PRINCIPAUX, VILLAGES, creneauxLivraisonPossibles, libelleCreneauLieu, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
@@ -1197,7 +1197,7 @@ export function CommandePubliqueApp({
         {l.boissonIncluse && (
           <div className="text-xs text-gray-600">
             <div>Boisson incluse : {l.boissonIncluse}</div>
-            {l.produit.nom !== NOM_PRODUIT_MENU_ETUDIANT && l.produit.canetteIncluse && (
+            {!boissonObligatoire(l.produit.nom) && l.produit.canetteIncluse && (
               <button
                 type="button"
                 onClick={() => retirerBoisson(l.id)}

@@ -39,6 +39,7 @@ import { nombreCanettesOffertes, TAUX_POINTS_AVEC_CANETTE } from "@/lib/commande
 import { lireProfilClient } from "@/lib/profil-client";
 import { pointsDoublesApplicables } from "@/lib/fidelite/points-doubles";
 import { offreMenuEtudiantOuverte, offrirMenusEtudiant } from "@/lib/commande-publique/offre-menu-etudiant";
+import { appliquerPoulet2e, offrePoulet2eActive } from "@/lib/commande-publique/offre-poulet-2e";
 import { suiviOffresCommande } from "@/lib/commande-publique/offres-commande";
 import { enregistrerProfilClient } from "@/lib/profil-client-serveur";
 import { nombreBoxOffertes, NB_SAUCES_CADEAU, NOM_AILES_CADEAU, NOM_FRITES_CADEAU } from "@/lib/commande-publique/offre-cadeau";
@@ -707,6 +708,15 @@ export async function POST(request: Request) {
     nbMenusOfferts = offre.nbOfferts;
     lignes.splice(0, lignes.length, ...offre.lignes);
   }
+  // Offre « 2ᵉ demi-poulet à -50 % » (site public, test du 02/12/2026) : offre spéciale comme le Menu Étudiant (aucune autre offre, pas de points
+  // gagnés) ; refusée si le client utilise ses points de fidélité. Décidée ici, jamais par le navigateur.
+  let nbPairesPoulet = 0;
+  if (offrePoulet2eActive(dateCommande) && !veutUtiliserPoints && nbMenusOfferts === 0) {
+    const offrePoulet = appliquerPoulet2e(lignes);
+    nbPairesPoulet = offrePoulet.nbPaires;
+    lignes.splice(0, lignes.length, ...offrePoulet.lignes);
+  }
+  const offreSpeciale = nbMenusOfferts > 0 || nbPairesPoulet > 0;
   if (body.menuEtudiantOffert === true && nbMenusOfferts === 0) {
     return NextResponse.json(
       { error: "L'offre « menu étudiant offert » n'est plus disponible (offre terminée, ou tes points de fidélité sont utilisés). Ton panier est recalculé." },
@@ -839,7 +849,7 @@ export async function POST(request: Request) {
     tamponsUtilises = nbTamponsDemandes;
     montantFinal = Math.round((montant - tamponsUtilises * MONTANT_RECOMPENSE) * 100) / 100;
   } else if (
-    nbMenusOfferts === 0 &&
+    !offreSpeciale &&
     remiseLancementActive(parametres.remise_lancement_debut, parametres.remise_lancement_fin, dateMayotteIso()) &&
     montant >= SEUIL_REMISE_LANCEMENT
   ) {
@@ -906,7 +916,7 @@ export async function POST(request: Request) {
 
   // Offre du jour : une canette offerte par tranche de 10 € d'achats sur le montant réellement payé (après points de fidélité / remise), pour les commandes servies le jour de l'offre — site uniquement, cf. offre-canette.ts.
   // Menu étudiant offert ou points de fidélité utilisés : pas de canette offerte (les offres ne se cumulent pas).
-  const nbCanettesOffertes = nbMenusOfferts > 0 || tamponsUtilises > 0 ? 0 : nombreCanettesOffertes(montantFinal, dateCommande);
+  const nbCanettesOffertes = offreSpeciale || tamponsUtilises > 0 ? 0 : nombreCanettesOffertes(montantFinal, dateCommande);
   if (nbCanettesOffertes > 0) {
     const saveursBrutes = Array.isArray(body.canetteOfferteSaveurs) ? body.canetteOfferteSaveurs : [];
     const saveursValidees = saveursBrutes.filter(
@@ -955,7 +965,7 @@ export async function POST(request: Request) {
   }
 
   // Offre du jour : une box OFFERTE (3 ailes grillées + frites + 2 sauces au choix) par tranche de 20 € payés (site uniquement, cf. offre-cadeau.ts).
-  const nbBox = nbMenusOfferts > 0 ? 0 : nombreBoxOffertes(montantFinal, dateCommande);
+  const nbBox = offreSpeciale ? 0 : nombreBoxOffertes(montantFinal, dateCommande);
   if (nbBox > 0) {
     const saucesCadeau = (Array.isArray(body.cadeauSauces) ? body.cadeauSauces : []).filter(
       (s: unknown): s is string => typeof s === "string" && nomsSaucesValides.has(s)
@@ -1077,7 +1087,7 @@ export async function POST(request: Request) {
 
   // Points doublés (clients actifs, jours d'opération) : jamais bloquant.
   const suiviOffres = suiviOffresCommande(lignes, dateCommande);
-  const pointsDoubles = nbMenusOfferts > 0 || nbCanettesOffertes > 0 ? false : await pointsDoublesApplicables(supabase, telephone, dateCommande);
+  const pointsDoubles = offreSpeciale || nbCanettesOffertes > 0 ? false : await pointsDoublesApplicables(supabase, telephone, dateCommande);
   const { data: commande, error: erreurCommande } = await supabase
     .from("commandes")
     .insert({
@@ -1089,7 +1099,7 @@ export async function POST(request: Request) {
       offres_appliquees: suiviOffres.appliquees,
       nb_canettes_offertes: suiviOffres.nbCanettesOffertes,
       // Offre spéciale : cette commande ne rapporte aucun point de fidélité (cf. migration 20261126090000).
-      ...(nbMenusOfferts > 0 ? { sans_points: true } : {}),
+      ...(offreSpeciale ? { sans_points: true } : {}),
       // Canette offerte : 20 € payés = 1 point de fidélité (la moitié du montant compte, cf. migration 20261127110000).
       ...(nbCanettesOffertes > 0 && nbMenusOfferts === 0 ? { taux_points: TAUX_POINTS_AVEC_CANETTE } : {}),
       montant: montantFinal,

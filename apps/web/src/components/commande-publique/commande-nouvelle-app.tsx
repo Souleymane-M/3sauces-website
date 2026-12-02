@@ -24,6 +24,7 @@ import {
   MONTANT_OIGNONS_FRITS,
   supplementBoissonFormule,
   ajustementBoissonFormule,
+  boissonObligatoire,
   saveursFormule,
 } from "@/lib/commande-publique/types";
 import {
@@ -39,6 +40,7 @@ import {
   nombreBoissonsOffertes,
 } from "@/lib/commande-publique/groupe-priorite";
 import { FooterLegal } from "@/components/legal/footer-legal";
+import { PlanAcces } from "@/components/commande-publique/plan-acces";
 import { ConfigurateurNouveau } from "./configurateur-nouveau";
 import { SaveurModalPublique } from "./saveur-modal-publique";
 import { LIEUX_PRINCIPAUX, VILLAGES, creneauxLivraisonPossibles, libelleCreneauLieu, lieuPrincipalDeAdresse, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
@@ -47,6 +49,7 @@ import { DatePicker } from "./date-picker";
 import { CarteFidelite } from "./carte-fidelite";
 import { MONTANT_RECOMPENSE, NB_TAMPONS_RECOMPENSE, calculerProgressionCommande, progressionTampons, texteProgressionCommande } from "@/lib/fidelite/regles";
 import { nomsNouveautesDuJour } from "@/lib/commande-publique/nouveautes";
+import { nombrePairesPoulet, offrePoulet2eActive, remiseUnitairePoulet2e } from "@/lib/commande-publique/offre-poulet-2e";
 import { MENUS_POUR_UN_OFFERT, REDUCTION_MENU_OFFERT, nombreMenusOfferts, offreMenuEtudiantOuverte } from "@/lib/commande-publique/offre-menu-etudiant";
 import { visuelOffreDuJour } from "@/lib/commande-publique/visuels-offres";
 import { LIBELLE_FIN_OFFRE_CANETTE, MONTANT_PAR_CANETTE_OFFERTE, nombreCanettesOffertes, offreCanetteActive, TAUX_POINTS_AVEC_CANETTE } from "@/lib/commande-publique/offre-canette";
@@ -433,6 +436,7 @@ export function CommandeNouvelleApp({
   // ---- Catalogue organisé en 4 onglets -----------------------------------
   const menusSpeciaux = useMemo(() => produits.filter((p) => p.categorie === "menu_special"), [produits]);
   const platsDuJour = useMemo(() => produits.filter((p) => p.categorie === "plat_du_jour"), [produits]);
+  const formulePouletBandeau = produits.find((p) => p.nom === NOM_PRODUIT_FORMULE_POULET);
   /** Rubrique « NOUVEAUTÉ » : produits de la carte listés dans `nouveautes.ts` pour la période du jour. */
   const nouveautes = useMemo(() => {
     const noms = nomsNouveautesDuJour(aujourdHui);
@@ -517,7 +521,18 @@ export function CommandeNouvelleApp({
   const nbMenusEtudiant = prixMenusEtudiant.length;
   const nbMenusOfferts = offreMenuOuverte && nbTamponsEffectif === 0 ? nombreMenusOfferts(nbMenusEtudiant) : 0;
   const remiseMenusOfferts = prixMenusEtudiant.slice(0, nbMenusOfferts).reduce((t, p) => t + Math.min(p, REDUCTION_MENU_OFFERT), 0);
-  const total = totalBrut - remiseMenusOfferts;
+  // Offre « 2ᵉ demi-poulet à -50 % » (test du mercredi 02/12) : une remise par paire de formules ; refusée si le client utilise ses points de fidélité ;
+  // offre spéciale : jamais cumulée avec le Menu Étudiant offert, la canette offerte ni les points de fidélité gagnés.
+  const prixFormulesPoulet = panier
+    .filter((l) => l.produit.nom === NOM_PRODUIT_FORMULE_POULET)
+    .flatMap((l) => Array.from({ length: l.quantite }, () => prixLigne(l)))
+    .sort((x, y) => x - y);
+  const nbFormulesPoulet = prixFormulesPoulet.length;
+  const offrePouletOuverte = offrePoulet2eActive(dateCommande);
+  const nbPairesPoulet = offrePouletOuverte && nbTamponsEffectif === 0 && nbMenusOfferts === 0 ? nombrePairesPoulet(nbFormulesPoulet) : 0;
+  const remisePoulet2e = prixFormulesPoulet.slice(0, nbPairesPoulet).reduce((t, p) => t + remiseUnitairePoulet2e(p), 0);
+  const offreSpecialeActive = nbMenusOfferts > 0 || nbPairesPoulet > 0;
+  const total = totalBrut - remiseMenusOfferts - remisePoulet2e;
   const choixRecompenseRequis = maxTamponsUtilisables > 0 && !choixRecompenseFait;
   const livraisonPossible = parametres.livraisonActive && parametres.zonesActives.length > 0;
   const totalApresTampons = Math.max(0, total - nbTamponsEffectif * MONTANT_RECOMPENSE);
@@ -531,13 +546,13 @@ export function CommandeNouvelleApp({
       ? Math.max(0, nbBoissonsOffertes - boissonOfferteSaveurs.slice(0, nbBoissonsOffertes).filter(Boolean).length)
       : 0;
   // Offre du jour : 1 canette offerte par tranche de 10 € PAYÉS (après points de fidélité), commandes servies le jour de l'offre.
-  const nbCanettesOffertes = nbMenusOfferts > 0 || nbTamponsEffectif > 0 ? 0 : nombreCanettesOffertes(montantAPayer, dateCommande);
+  const nbCanettesOffertes = offreSpecialeActive || nbTamponsEffectif > 0 ? 0 : nombreCanettesOffertes(montantAPayer, dateCommande);
   // Avec une canette offerte, 20 € payés = 1 point de fidélité (la moitié du montant compte, comme sur le serveur).
   const tauxPoints = nbCanettesOffertes > 0 ? TAUX_POINTS_AVEC_CANETTE : 1;
   // Offre du jour : 3 ailes + frites + 2 sauces offertes dès 20 € payés (commandes servies le jour de l'offre).
   const offreCadeauJour = offreCadeauActive(dateCommande);
   const offreCanetteJour = offreCanetteActive(dateCommande);
-  const nbBox = nbMenusOfferts > 0 ? 0 : nombreBoxOffertes(montantAPayer, dateCommande);
+  const nbBox = offreSpecialeActive ? 0 : nombreBoxOffertes(montantAPayer, dateCommande);
   const cadeauAcquis = nbBox > 0;
   const resteAvantCadeau = SEUIL_OFFRE_CADEAU - (montantAPayer % SEUIL_OFFRE_CADEAU);
   const nbSaucesCadeau = nbBox * NB_SAUCES_CADEAU;
@@ -1199,6 +1214,9 @@ export function CommandeNouvelleApp({
             </p>
           </div>
           {produit.description && <p className="text-sm text-gray-800">{produit.description}</p>}
+          {nouveaute && produit.nom === NOM_PRODUIT_FORMULE_POULET && offrePoulet2eActive(aujourdHui) && (
+            <p className="text-sm font-extrabold text-[#8B2020]">🍗 Aujourd&apos;hui : le 2ᵉ demi-poulet à -50 % !</p>
+          )}
           {produit.commandeAvantHeure && (
             <p className="text-sm font-bold" style={{ color: ferme ? "#B91C1C" : "#8B2020" }}>
               {ferme ? `Plus disponible aujourd'hui : commande avant ${produit.commandeAvantHeure} h` : `Commande avant ${produit.commandeAvantHeure} h`}
@@ -1335,7 +1353,7 @@ export function CommandeNouvelleApp({
           {l.boissonIncluse && (
             <p>
               Boisson incluse : {l.boissonIncluse}
-              {l.produit.nom !== NOM_PRODUIT_MENU_ETUDIANT && l.produit.canetteIncluse && (
+              {!boissonObligatoire(l.produit.nom) && l.produit.canetteIncluse && (
                 <button type="button" onClick={() => retirerBoisson(l.id)} className="ml-2 font-semibold text-orange-700 underline">
                   Retirer (−{euros(supplementBoissonFormule(l.boissonIncluse, boissons50cl))})
                 </button>
@@ -1464,7 +1482,19 @@ export function CommandeNouvelleApp({
       ? `${nbTamponsEffectif * NB_TAMPONS_RECOMPENSE} points de fidélité : −${euros(nbTamponsEffectif * MONTANT_RECOMPENSE)}`
       : nbMenusOfferts > 0
         ? `${nbMenusOfferts > 1 ? `${nbMenusOfferts} Menus Étudiants offerts` : "1 Menu Étudiant offert"} : −${euros(remiseMenusOfferts)}`
-        : null;
+        : nbPairesPoulet > 0
+          ? `${nbPairesPoulet > 1 ? `${nbPairesPoulet} demi-poulets à -50 %` : "2ᵉ demi-poulet à -50 %"} : −${euros(remisePoulet2e)}`
+          : null;
+  // Message de l'offre « 2ᵉ demi-poulet à -50 % » : explication, encouragement, ou refus si les points de fidélité sont utilisés.
+  const messageOffrePoulet2e = !offrePouletOuverte
+    ? null
+    : nbTamponsEffectif > 0 && nbFormulesPoulet >= 2
+      ? "🍗 2ᵉ demi-poulet à -50 % : non cumulable avec tes points de fidélité. Décoche tes points de fidélité pour en profiter."
+      : nbPairesPoulet > 0
+        ? "🍗 Ton 2ᵉ demi-poulet est à -50 % ! Offre non cumulable : pas de canette offerte ni de points de fidélité sur cette commande."
+        : nbFormulesPoulet === 1
+          ? `🍗 Offre du jour : ajoute un 2ᵉ demi-poulet, il est à -50 % (−${euros(remiseUnitairePoulet2e(prixFormulesPoulet[0]))}) !`
+          : null;
   // Message d'encouragement / d'explication de l'offre du vendredi (avant 12 h, Menu Étudiant).
   const messageOffreMenuEtudiant = !offreMenuOuverte
     ? null
@@ -1531,6 +1561,10 @@ export function CommandeNouvelleApp({
       {offreMenuOuverte ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
           🎁 AUJOURD&apos;HUI SEULEMENT : 3 Menus Étudiants achetés = le 4ᵉ OFFERT !
+        </div>
+      ) : offrePoulet2eActive(aujourdHui) && !!formulePouletBandeau && formulePouletBandeau.stockJour !== 0 && !produitFerme(formulePouletBandeau) ? (
+        <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
+          🍗 AUJOURD&apos;HUI : le 2ᵉ demi-poulet grillé à -50 % ! Commande avant 12 h sur 3sauces.fr
         </div>
       ) : offreCadeauActive(aujourdHui) ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
@@ -1720,6 +1754,7 @@ export function CommandeNouvelleApp({
             </button>
             {nouveautes.map((produit) => carteProduit(produit, true))}
             {contenuOnglet()}
+            <PlanAcces />
             <FooterLegal />
           </div>
         </>
@@ -1886,6 +1921,7 @@ export function CommandeNouvelleApp({
               <span className="text-2xl font-extrabold">{euros(total + remiseMenusOfferts)}</span>
             </div>
             {messageOffreMenuEtudiant && <p className="mt-1 text-sm font-extrabold text-[#8B2020]">{messageOffreMenuEtudiant}</p>}
+            {messageOffrePoulet2e && <p className="mt-1 text-sm font-extrabold text-[#8B2020]">{messageOffrePoulet2e}</p>}
             {messageTotalApayer && (
               <p className="mt-1 text-sm font-bold text-[#2D5A27]">
                 {messageTotalApayer} · Total à payer : {euros(montantAPayer)}
@@ -1942,7 +1978,7 @@ export function CommandeNouvelleApp({
             </div>
           )}
 
-          {nbArticles > 0 && nbMenusOfferts === 0 && (
+          {nbArticles > 0 && !offreSpecialeActive && (
             <div className="rounded-lg border-2 border-[#2D5A27] bg-white p-3">
               {nbBoissonsOffertes > 0 && (
                 <p className="mb-1 text-sm font-extrabold" style={{ color: VERT }}>
@@ -2348,7 +2384,8 @@ export function CommandeNouvelleApp({
           >
             {envoiEnCours ? "Envoi…" : `Commander · ${euros(montantAPayer)}`}
           </button>
-          <FooterLegal />
+          <PlanAcces />
+            <FooterLegal />
         </div>
       )}
 

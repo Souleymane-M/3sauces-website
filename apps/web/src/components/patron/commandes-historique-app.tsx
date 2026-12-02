@@ -134,6 +134,27 @@ export function CommandesHistoriqueApp({
     }
   }
 
+  // Impression du ticket client à l'imprimante du restaurant : un message par commande (envoyé, ou la raison du refus).
+  const [messageImpression, setMessageImpression] = useState<Record<string, string>>({});
+
+  async function imprimerTicketClient(c: CommandeHistorique) {
+    setMessageImpression((m) => ({ ...m, [c.id]: "Envoi à l'imprimante…" }));
+    try {
+      const reponse = await fetch("/api/patron/commandes/imprimer-ticket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ commandeId: c.id }),
+      });
+      const data = await reponse.json().catch(() => ({}));
+      setMessageImpression((m) => ({
+        ...m,
+        [c.id]: reponse.ok ? "✓ Demande envoyée : le ticket sort à l'imprimante du restaurant (quelques secondes)." : (data.error ?? "Impression impossible."),
+      }));
+    } catch {
+      setMessageImpression((m) => ({ ...m, [c.id]: "Erreur réseau, réessaie." }));
+    }
+  }
+
   async function corrigerPaiement(c: CommandeHistorique) {
     const nouveau = c.modePaiement === "cb" ? "especes" : "cb";
     if (
@@ -313,6 +334,16 @@ export function CommandesHistoriqueApp({
                   <p>
                     Total : {c.montant.toFixed(2)} € — Paiement : {libelleModePaiement(c.modePaiement)}
                   </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => imprimerTicketClient(c)}
+                      className="rounded border border-gray-500 px-2 py-1 text-xs font-semibold text-gray-300"
+                    >
+                      🖨️ Imprimer le ticket client
+                    </button>
+                    {messageImpression[c.id] && <span className="text-xs text-gray-300">{messageImpression[c.id]}</span>}
+                  </div>
                   {c.dejaPayee && (c.modePaiement === "especes" || c.modePaiement === "cb") && (
                     <button
                       type="button"

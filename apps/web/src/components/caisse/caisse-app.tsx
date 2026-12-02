@@ -14,10 +14,10 @@ import type { ParametresLivraisonPublic } from "@/lib/commande-publique/types";
 import {
   NOM_PRODUIT_VIANDE_SUPPLEMENTAIRE,
   NOM_PRODUIT_SAUCE_SUPPLEMENTAIRE,
-  NOM_PRODUIT_MENU_ETUDIANT,
   MONTANT_REDUCTION_SANS_BOISSON,
   saveursFormule,
   ajustementBoissonFormule,
+  boissonObligatoire,
   MONTANT_SUPPLEMENT_SALADE_ET_BOISSON,
   MONTANT_OIGNONS_FRITS,
 } from "@/lib/commande-publique/types";
@@ -1898,7 +1898,7 @@ export function CaisseApp({
         {l.boissonIncluse && (
           <div className="text-xs text-gray-600">
             <div>Boisson incluse : {l.boissonIncluse}</div>
-            {l.produit.nom !== NOM_PRODUIT_MENU_ETUDIANT && l.produit.canetteIncluse && (
+            {!boissonObligatoire(l.produit.nom) && l.produit.canetteIncluse && (
               <button
                 type="button"
                 onClick={() => retirerBoisson(l.id)}

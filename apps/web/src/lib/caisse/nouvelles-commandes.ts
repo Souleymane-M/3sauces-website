@@ -331,6 +331,40 @@ export async function listerCommandesDuJourAImprimer(): Promise<CommandePourImpr
   return construireCommandesPourImpression(supabase, commandes);
 }
 
+/**
+ * Imprime UNIQUEMENT le ticket client (reçu) d'une commande déjà traitée, depuis /patron (demande du patron, 2026-12-02) : même mécanisme
+ * que la remise d'une commande sur place / à emporter (`ticket_client_seul`). L'imprimante réseau ne reprend que les commandes de moins de
+ * 48 h (`DELAI_RATTRAPAGE_IMPRESSION_MS`) : au-delà, la demande ne sortirait jamais, donc on la refuse avec un message clair.
+ */
+export async function demanderTicketClientSeul(commandeId: string): Promise<void> {
+  const supabase = createServiceSupabaseClient();
+  const { data: commande, error: erreurLecture } = await supabase
+    .from("commandes")
+    .select("id, statut, created_at, mode_paiement, paiement_statut")
+    .eq("id", commandeId)
+    .maybeSingle();
+  if (erreurLecture || !commande) {
+    throw new Error("Commande introuvable.");
+  }
+  if (commande.statut === "annulee") {
+    throw new Error("Cette commande est annulée.");
+  }
+  if (commande.mode_paiement === "stripe" && commande.paiement_statut !== "paye") {
+    throw new Error("Le paiement en ligne n'est pas confirmé : le ticket ne peut pas être imprimé.");
+  }
+  if (Date.now() - new Date(commande.created_at).getTime() > DELAI_RATTRAPAGE_IMPRESSION_MS) {
+    throw new Error("Commande de plus de 48 heures : l'impression automatique n'est plus possible.");
+  }
+
+  const { error } = await supabase
+    .from("commandes")
+    .update({ imprimer_ticket_client: true, ticket_client_seul: true, ticket_imprime_le: null, ticket_remis_le: null })
+    .eq("id", commandeId);
+  if (error) {
+    throw new Error(`Impossible de demander l'impression : ${error.message}`);
+  }
+}
+
 /** Ticket envoyé à l'imprimante, en attente de confirmation (cf. `listerCommandesDuJourAImprimer`). */
 export async function marquerTicketRemis(commandeId: string): Promise<void> {
   const supabase = createServiceSupabaseClient();

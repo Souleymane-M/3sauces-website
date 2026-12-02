@@ -2,6 +2,7 @@ import type { LigneCommande } from "@/lib/caisse/types";
 import { offreCanetteActive } from "./offre-canette";
 import { offreCadeauActive } from "./offre-cadeau";
 import { offreMenuEtudiantOuverte } from "./offre-menu-etudiant";
+import { offrePoulet2eActive } from "./offre-poulet-2e";
 import { BOISSON_2L_OFFERTE_ACTIVE } from "./groupe-priorite";
 
 /**
@@ -19,6 +20,7 @@ export function suiviOffresCommande(
   if (offreCadeauActive(dateService)) disponibles.push("box");
   if (BOISSON_2L_OFFERTE_ACTIVE) disponibles.push("boisson_2l");
   if (offreMenuEtudiantOuverte()) disponibles.push("menu_etudiant");
+  if (offrePoulet2eActive(dateService)) disponibles.push("poulet_2e");
 
   const canettes = lignes.filter((l) => l.nom.includes("(offerte — offre du jour)"));
   const appliquees: string[] = [];
@@ -26,5 +28,6 @@ export function suiviOffresCommande(
   if (lignes.some((l) => l.nom.startsWith("BOX OFFERTE"))) appliquees.push("box");
   if (lignes.some((l) => l.nom.includes("(offerte — commande groupée)"))) appliquees.push("boisson_2l");
   if (lignes.some((l) => l.offert === true)) appliquees.push("menu_etudiant");
+  if (lignes.some((l) => l.remise2e === true)) appliquees.push("poulet_2e");
   return { disponibles, appliquees, nbCanettesOffertes: canettes.reduce((t, l) => t + l.quantite, 0) };
 }

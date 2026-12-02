@@ -37,6 +37,8 @@ export interface LigneCommande {
   canetteIncluse: boolean;
   /** Article offert par une offre spéciale (ex : menu étudiant offert) : prix à 0 €, mis en avant sur le ticket client. */
   offert?: boolean;
+  /** Formule 1/2 poulet à moitié prix (offre « 2ᵉ demi-poulet à -50 % ») : prix déjà réduit, ligne conservée pour la cuisine. */
+  remise2e?: boolean;
   /** Choix explicite "garder la salade" sur un produit à salade incluse obligatoire (ex: Barquette), null si sans objet. */
   saladeIncluse?: boolean | null;
   /** Accompagnements gratuits choisis parmi la liste (ex: Plat du jour), tableau vide si sans objet. */
