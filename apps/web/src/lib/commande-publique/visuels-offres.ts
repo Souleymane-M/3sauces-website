@@ -11,6 +11,8 @@ export type VisuelOffre = {
   avantHeure?: number;
   carre: string;
   paysage: string;
+  /** Vrai = un seul visuel carré (pas de version paysage) : il reste de taille modeste sur ordinateur au lieu de s'étirer. */
+  carreSeul?: boolean;
   /** Texte alternatif (lecteurs d'écran, image qui ne charge pas). */
   alt: string;
   /** Produit ouvert directement au clic sur le visuel (nom exact dans la carte) ; absent = le Menu Étudiant. */
@@ -24,6 +26,17 @@ export const VISUELS_OFFRES: readonly VisuelOffre[] = [
     carre: "/offres/menu-etudiant-2026-11-27-carre.jpg",
     paysage: "/offres/menu-etudiant-2026-11-27-paysage.jpg",
     alt: "Aujourd'hui seulement : 3 Menus Étudiants achetés, le 4ᵉ est offert. Menu Étudiant à 8 € : mini tacos 1 viande, frites et canette. Commande sur 3sauces.fr.",
+  },
+  {
+    // Offre du mercredi 02/12/2026 (test « 2ᵉ demi-poulet à -50 % ») : affichée avant 12 h seulement ; ensuite, le visuel permanent du poulet reprend.
+    debut: "2026-12-02",
+    fin: "2026-12-02",
+    avantHeure: 12,
+    carre: "/offres/poulet-2e-2026-12-02-carre.webp",
+    paysage: "/offres/poulet-2e-2026-12-02-carre.webp",
+    carreSeul: true,
+    alt: "Aujourd'hui : un demi-poulet acheté, le 2ᵉ à -50 %. 1/2 poulet grillé, frites, salade et canette pour 13 €. Commande avant 12 h sur 3sauces.fr, quantité limitée.",
+    produit: "1/2 poulet grillé",
   },
   {
     debut: "2026-11-30",

@@ -1587,9 +1587,9 @@ export function CommandeNouvelleApp({
       {visuelDuJour && vue === "menu" && mode === null ? (
         <div className="mx-auto flex max-w-3xl justify-center px-4 pt-3">
           {/* Un clic sur le visuel ouvre directement la composition du Menu Étudiant. */}
-          <button type="button" onClick={() => { suivreClic("visuel-offre"); ouvrirMenusDepuisVisuel(); }} aria-label="Commander le Menu Étudiant" className="block w-full max-w-[360px] active:scale-[0.99] sm:max-w-[880px]">
+          <button type="button" onClick={() => { suivreClic("visuel-offre"); ouvrirMenusDepuisVisuel(); }} aria-label="Commander la formule en vedette" className={`block w-full max-w-[360px] active:scale-[0.99] ${visuelDuJour.carreSeul ? "sm:max-w-[440px]" : "sm:max-w-[880px]"}`}>
             <picture>
-              <source media="(min-width: 640px)" srcSet={visuelDuJour.paysage} />
+              {!visuelDuJour.carreSeul && <source media="(min-width: 640px)" srcSet={visuelDuJour.paysage} />}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={visuelDuJour.carre} alt={visuelDuJour.alt} className="h-auto w-full rounded-xl shadow-md" />
             </picture>
