@@ -5,13 +5,14 @@ import { libellePayee } from "@/lib/libelle-paiement";
 import { FormulaireImpossibleLivrer } from "./formulaire-impossible-livrer";
 import { libelleBoissonLigne, libelleSupplementsLigne } from "@/lib/libelle-ligne";
 import { FormulairePaiementPartiel } from "./formulaire-paiement-partiel";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { ModePaiement } from "@3sauces/supabase";
 import type { LivraisonAssignee, LivraisonDisponible } from "@/lib/livreur/types";
 import { piecesParPaquet, nomSansMultiplicateur } from "@/lib/pieces-produit";
 import { regrouperLignesParCategorie } from "@/lib/caisse/regroupement-lignes";
 import { formaterTelephoneAffichage, formaterTelephonePourAppel } from "@/lib/telephone";
 import { construireLienWhatsapp } from "@/lib/livreur/whatsapp";
+import { lieuDeLivraison, trierParLieu } from "@/lib/livreur/lieux";
 
 // Défensif comme côté cuisine : d'anciennes commandes peuvent avoir un
 // `contenu` qui ne respecte pas exactement la forme actuelle de LigneCommande.
@@ -146,6 +147,8 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
         [`#${l.numero}`, l.nom, l.adresse ?? ""].some((champ) => champ.toLowerCase().includes(rechercheNormalisee))
       )
     : livraisons;
+  // Livraisons en cours classées par lieu (université, lycée, technopole, puis les villages), puis par heure dans chaque lieu.
+  const livraisonsParLieu = trierParLieu(livraisonsFiltrees);
 
   // Sondage en direct des deux listes — jamais pendant qu'une déclaration de
   // paiement ou une prise en charge est en cours, pour ne jamais écraser une
@@ -419,7 +422,10 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
         <p className="text-base text-gray-400">Aucune livraison ne correspond à &quot;{recherche}&quot;.</p>
       )}
 
-      {(onglet === "livraison" ? livraisonsFiltrees : []).map((livraison) => {
+      {(onglet === "livraison" ? livraisonsParLieu : []).map((livraison, indexLivraison) => {
+        const lieu = lieuDeLivraison(livraison.adresse);
+        const debutLieu = indexLivraison === 0 || lieuDeLivraison(livraisonsParLieu[indexLivraison - 1].adresse) !== lieu;
+        const nbDuLieu = livraisonsParLieu.filter((l) => lieuDeLivraison(l.adresse) === lieu).length;
         const declaration = declarationsOuvertes[livraison.id];
         // Remise éventuelle (lancement et/ou récompense fidélité) : déduite
         // de l'écart entre la somme des lignes et le montant réellement dû —
@@ -429,8 +435,13 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
         const remiseLivraison = Math.round((montantBrutLivraison - livraison.montant) * 100) / 100;
 
         return (
+          <Fragment key={livraison.id}>
+            {debutLieu && (
+              <h2 className="rounded-lg bg-[#0D4F5B] px-3 py-2 text-lg font-extrabold text-white">
+                📍 {lieu} <span className="font-semibold text-white/80">· {nbDuLieu} livraison{nbDuLieu > 1 ? "s" : ""}</span>
+              </h2>
+            )}
           <div
-            key={livraison.id}
             className="rounded-xl border-2 border-gray-200 p-4"
           >
             <div className="flex items-baseline justify-between">
@@ -693,6 +704,7 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
             )}
 
           </div>
+          </Fragment>
         );
       })}
     </div>
