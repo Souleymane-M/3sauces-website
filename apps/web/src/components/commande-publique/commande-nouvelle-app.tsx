@@ -1686,6 +1686,8 @@ export function CommandeNouvelleApp({
           >
             <span className="block text-2xl font-extrabold">Plusieurs personnes</span>
           </button>
+          <PlanAcces />
+          <FooterLegal />
         </div>
       )}
 
