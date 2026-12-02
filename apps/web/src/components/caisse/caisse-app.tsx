@@ -55,6 +55,7 @@ import {
   palierGroupeActif,
   nombreBoissonsOffertes,
 } from "@/lib/commande-publique/groupe-priorite";
+import { LIBELLE_FIN_OFFRE_CANETTE, nombreCanettesOffertes, nombreCanettesOffertesComptoir } from "@/lib/commande-publique/offre-canette";
 
 interface LignePanier {
   id: string;
@@ -240,6 +241,8 @@ export function CaisseApp({
    */
   function ligneDepuisCommande(l: LigneCommande): LignePanier | null {
     if (l.nom === NOM_PRODUIT_BOISSON_OFFERTE) return null;
+    // Canette offerte de l'offre en cours : régénérée par le serveur (saveur choisie dans le bloc dédié), jamais reprise comme ligne payante.
+    if (l.nom.includes("(offerte — offre du jour)")) return null;
     const produit = produits.find((p) => p.id === l.produitId);
     if (!produit) return null;
     return {
@@ -339,6 +342,10 @@ export function CaisseApp({
   const livraisonBloqueeParPaiement =
     enModeEdition && canalOriginalEdition !== "livraison" && (commandeExistante?.dejaPayee ?? false);
   const [boissonOfferteSaveurs, setBoissonOfferteSaveurs] = useState<string[]>([]);
+  /** Saveurs des canettes offertes de l'offre en cours (une par tranche de 10 € payés). */
+  const [canetteOfferteSaveurs, setCanetteOfferteSaveurs] = useState<string[]>(() =>
+    commandeExistante ? commandeExistante.lignes.filter((l) => l.nom.includes("(offerte — offre du jour)")).flatMap((l) => l.saveurs ?? []) : []
+  );
 
   // Restauration du panier après un rechargement accidentel de l'iPad : on
   // ne persiste qu'après cette première lecture (`pretPourPersistance`),
@@ -610,6 +617,7 @@ export function CaisseApp({
     setPlats([platVide(1)]);
     setPlatDeplie(null);
     setBoissonOfferteSaveurs([]);
+    setCanetteOfferteSaveurs([]);
     setModePaiement("especes");
     setModePaiementChoisi(false);
     setMontantEspecesMixte("");
@@ -976,6 +984,15 @@ export function CaisseApp({
   // redescend sans attendre un second rendu.
   const maxTamponsUtilisables = Math.min(clientInfo?.tamponsDisponibles ?? 0, Math.floor(total / MONTANT_RECOMPENSE));
   const nbTamponsEffectif = Math.min(nbTamponsAUtiliser, maxTamponsUtilisables);
+  // Canette offerte (offre en cours, comme sur le site) : une par tranche de 10 € PAYÉS, jamais si des points de fidélité sont utilisés.
+  const nbCanettesOffertes =
+    nbTamponsEffectif > 0
+      ? 0
+      : commandeExistante?.commandePar === null
+        ? nombreCanettesOffertes(montantNetPourOffres, dateCommande)
+        : nombreCanettesOffertesComptoir(montantNetPourOffres, dateCommande);
+  const canettesOffertesAChoisir =
+    nbCanettesOffertes > 0 ? Math.max(0, nbCanettesOffertes - canetteOfferteSaveurs.slice(0, nbCanettesOffertes).filter(Boolean).length) : 0;
   // Objectif le plus proche à pousser au client : prochain point de fidélité ou prochaine boisson 2 L offerte.
   const reliquatFidelite = clientInfo?.existe ? (clientInfo.montantCumule ?? 0) : 0;
   const montantAPayerFidelite = Math.max(0, total - nbTamponsEffectif * MONTANT_RECOMPENSE);
@@ -1033,7 +1050,10 @@ export function CaisseApp({
                       : nbBoissonsOffertes > 0 &&
                           boissonOfferteSaveurs.slice(0, nbBoissonsOffertes).filter(Boolean).length < nbBoissonsOffertes
                         ? "choisis le parfum de la boisson 2L offerte."
-                        : null;
+                        : nbCanettesOffertes > 0 &&
+                            canetteOfferteSaveurs.slice(0, nbCanettesOffertes).filter(Boolean).length < nbCanettesOffertes
+                          ? "choisis la saveur de la canette offerte."
+                          : null;
 
   /** Revient à l'écran de choix "Commande simple / Commande groupée" — vide le panier en cours (avec confirmation s'il n'est pas vide) puisque les deux modes ne partagent pas la même structure de panier. */
   function retourChoixMode() {
@@ -1712,6 +1732,7 @@ export function CaisseApp({
           clientTelephone: telephoneComplet,
           nbTampons: nbTamponsEffectif,
           boissonOfferteSaveurs: nbBoissonsOffertes > 0 ? boissonOfferteSaveurs.slice(0, nbBoissonsOffertes) : undefined,
+          canetteOfferteSaveurs: nbCanettesOffertes > 0 ? canetteOfferteSaveurs.slice(0, nbCanettesOffertes) : undefined,
           date: dateCommande,
           encaisserMaintenant: encaisserEffectif,
           creneauHeure,
@@ -1798,6 +1819,7 @@ export function CaisseApp({
           paiements: paiementsMixte,
           clientTelephone: telephoneComplet,
           boissonOfferteSaveurs: nbBoissonsOffertes > 0 ? boissonOfferteSaveurs.slice(0, nbBoissonsOffertes) : undefined,
+          canetteOfferteSaveurs: nbCanettesOffertes > 0 ? canetteOfferteSaveurs.slice(0, nbCanettesOffertes) : undefined,
           date: dateCommande,
           creneauHeure,
           nom: nom.trim(),
@@ -2323,6 +2345,50 @@ export function CaisseApp({
                     </>
                   )}
                   </div>)}
+                </div>
+              )}
+              {nbCanettesOffertes > 0 && (
+                <div
+                  id="canette-offerte"
+                  className={`mt-2 rounded-lg border-2 p-3 ${
+                    canettesOffertesAChoisir > 0 ? "bordure-urgence-clignotante border-red-600 bg-red-50" : "border-[#2D5A27] bg-green-50"
+                  }`}
+                >
+                  <p className={`text-base font-extrabold ${canettesOffertesAChoisir > 0 ? "text-red-700" : "text-[#2D5A27]"}`}>
+                    {canettesOffertesAChoisir > 0
+                      ? `🎁 À FAIRE : choisis la saveur de la canette offerte${nbCanettesOffertes > 1 ? " (×" + nbCanettesOffertes + ")" : ""}`
+                      : `✅ Canette${nbCanettesOffertes > 1 ? "s" : ""} offerte${nbCanettesOffertes > 1 ? "s" : ""} choisie${nbCanettesOffertes > 1 ? "s" : ""}`}
+                  </p>
+                  <p className={`text-sm font-semibold ${canettesOffertesAChoisir > 0 ? "text-red-700" : "text-gray-800"}`}>
+                    {canettesOffertesAChoisir > 0
+                      ? `1 canette offerte par tranche de 10 € payés (offre jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE}) : sans ce choix, impossible de valider.`
+                      : `Offre « canette offerte » jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE} (20 € payés = 1 point de fidélité).`}
+                  </p>
+                  {Array.from({ length: nbCanettesOffertes }, (_, index) => (
+                    <div key={index} className="mt-1">
+                      {nbCanettesOffertes > 1 && <p className="text-[11px] font-semibold text-gray-700">Canette n°{index + 1}</p>}
+                      <div className="mt-0.5 flex flex-wrap gap-1.5">
+                        {saveurs.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() =>
+                              setCanetteOfferteSaveurs((prev) => {
+                                const suivant = [...prev];
+                                suivant[index] = s.nom;
+                                return suivant;
+                              })
+                            }
+                            className={`rounded-full border px-3 py-2 text-sm font-semibold ${
+                              canetteOfferteSaveurs[index] === s.nom ? "border-[#8B2020] bg-[#8B2020] text-white" : "border-gray-300 text-gray-700"
+                            }`}
+                          >
+                            {s.nom}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
               {nbBoissonsOffertes > 0 && (
@@ -2889,6 +2955,16 @@ export function CaisseApp({
             )}
 
             <MessageErreur message={erreur} />
+
+            {canettesOffertesAChoisir > 0 && (
+              <button
+                type="button"
+                onClick={() => document.getElementById("canette-offerte")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                className="w-full rounded-lg border-2 border-red-600 bg-red-50 py-2 text-sm font-bold text-red-700"
+              >
+                🎁 Choisis d&apos;abord la saveur de la canette offerte pour pouvoir valider ↑
+              </button>
+            )}
 
             {boissonsOffertesAChoisir > 0 && (
               <button

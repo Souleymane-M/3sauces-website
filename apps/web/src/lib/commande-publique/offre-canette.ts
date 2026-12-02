@@ -7,8 +7,10 @@ function joursEntre(debut: string, fin: string): string[] {
   return jours;
 }
 
-/** Jours isolés déjà faits, puis l'opération « affiche au restaurant » : du mercredi 25/11 au samedi 12/12/2026 (début des vacances). */
-export const FIN_OFFRE_CANETTE = "2026-12-12";
+/** Jours isolés déjà faits, puis l'opération « affiche au restaurant » : du mercredi 25/11/2026 jusqu'à la fin des vacances de fin d'année (12/12/2026 au 11/01/2027, dates confirmées par le patron le 2026-12-01). */
+export const FIN_OFFRE_CANETTE = "2027-01-11";
+/** Date de fin écrite dans les textes clients (bandeau, ticket, confirmation, flyer) : à changer avec `FIN_OFFRE_CANETTE`. */
+export const LIBELLE_FIN_OFFRE_CANETTE = "11 janvier";
 /**
  * Offre du jour « 1 canette offerte par tranche de 10 € d'achats », site public uniquement (demande du
  * patron, vendredi 2026-11-13). Aucune base de données : on ajoute les jours concernés à `JOURS_OFFRE_CANETTE`.
@@ -22,6 +24,19 @@ export const TAUX_POINTS_AVEC_CANETTE = 0.5;
 
 export function offreCanetteActive(dateService: string): boolean {
   return JOURS_OFFRE_CANETTE.includes(dateService);
+}
+
+/** Au comptoir (caisse), l'offre ne démarre qu'avec les vacances : 12/12/2026, jusqu'au 11/01/2027 (le site l'a déjà depuis le 25/11). */
+export const DEBUT_OFFRE_CANETTE_COMPTOIR = "2026-12-12";
+
+export function offreCanetteComptoirActive(dateService: string): boolean {
+  return dateService >= DEBUT_OFFRE_CANETTE_COMPTOIR && offreCanetteActive(dateService);
+}
+
+/** Canettes offertes d'une commande de la caisse : même règle que le site, mais seulement à partir du début des vacances. */
+export function nombreCanettesOffertesComptoir(montantPaye: number, dateService: string): number {
+  if (!offreCanetteComptoirActive(dateService)) return 0;
+  return Math.floor(montantPaye / MONTANT_PAR_CANETTE_OFFERTE);
 }
 
 /** Une canette par tranche de 10 € complète : 10 € → 1, 19,90 € → 1, 20 € → 2. */

@@ -4,6 +4,7 @@ import { createServiceSupabaseClient } from "@3sauces/supabase";
 import type { LigneCommande } from "@/lib/caisse/types";
 import type { CommandePourImpression } from "@/lib/impression/types";
 import { dateMayotteIso, plageJourMayotteUtc } from "@/lib/commande-publique/creneau";
+import { messageTempsFort } from "@/lib/commande-publique/temps-forts";
 import { calculerTamponsPourTicket } from "@/lib/fidelite/tampons";
 import { chargerMessageDuMoment } from "@/lib/patron/parametres";
 
@@ -51,7 +52,7 @@ export async function construireCommandesPourImpression(
     ajouterQrCodesLivraison(supabase, commandes),
     chargerMessageDuMoment(),
   ]);
-  const messageDuMoment = messageMoment.actif && messageMoment.texte ? messageMoment.texte : null;
+  const messageDuMoment = messageMoment.actif && messageMoment.texte ? messageMoment.texte : messageTempsFort(dateMayotteIso());
 
   // Une livraison dont la ligne `livraisons` (donc le QR du livreur) n'existe pas encore est gardée pour le prochain
   // passage de l'imprimante : la commande est enregistrée quelques centièmes de seconde avant sa ligne de livraison,

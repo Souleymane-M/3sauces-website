@@ -123,6 +123,8 @@ export interface CreerCommandePayload {
   nbTampons?: number;
   /** Un parfum par boisson 2L offerte (palier GROUPE_4, une par tranche de 40€) — longueur revérifiée côté serveur. */
   boissonOfferteSaveurs?: string[];
+  /** Une saveur par canette offerte de l'offre en cours (une par tranche de 10 € payés) — longueur revérifiée côté serveur. */
+  canetteOfferteSaveurs?: string[];
   // Livraison uniquement (même règles que le site public, cf. /api/commande) :
   adresse?: string;
   zone?: string;

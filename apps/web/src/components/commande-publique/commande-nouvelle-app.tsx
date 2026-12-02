@@ -49,7 +49,7 @@ import { MONTANT_RECOMPENSE, NB_TAMPONS_RECOMPENSE, calculerProgressionCommande,
 import { nomsNouveautesDuJour } from "@/lib/commande-publique/nouveautes";
 import { MENUS_POUR_UN_OFFERT, REDUCTION_MENU_OFFERT, nombreMenusOfferts, offreMenuEtudiantOuverte } from "@/lib/commande-publique/offre-menu-etudiant";
 import { visuelOffreDuJour } from "@/lib/commande-publique/visuels-offres";
-import { MONTANT_PAR_CANETTE_OFFERTE, nombreCanettesOffertes, offreCanetteActive, TAUX_POINTS_AVEC_CANETTE } from "@/lib/commande-publique/offre-canette";
+import { LIBELLE_FIN_OFFRE_CANETTE, MONTANT_PAR_CANETTE_OFFERTE, nombreCanettesOffertes, offreCanetteActive, TAUX_POINTS_AVEC_CANETTE } from "@/lib/commande-publique/offre-canette";
 import { nombreBoxOffertes, NB_SAUCES_CADEAU, offreCadeauActive, SEUIL_OFFRE_CADEAU } from "@/lib/commande-publique/offre-cadeau";
 import { CLE_SOURCE_CAMPAGNE, DUREE_SOURCE_CAMPAGNE_MS, normaliserSourceCampagne } from "@/lib/campagne";
 import { MessageErreur } from "@/components/message-erreur";
@@ -1542,7 +1542,7 @@ export function CommandeNouvelleApp({
         </div>
       ) : offreCanetteActive(aujourdHui) ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
-          🎁 Jusqu&apos;au 12 décembre, sur 3sauces.fr : 1 CANETTE OFFERTE par tranche de 10 € payés
+          🎁 Jusqu&apos;au {LIBELLE_FIN_OFFRE_CANETTE}, sur 3sauces.fr : 1 CANETTE OFFERTE par tranche de 10 € payés
         </div>
       ) : (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: VERT }}>

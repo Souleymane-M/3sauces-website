@@ -104,6 +104,35 @@ export function CommandesHistoriqueApp({
   const [livreurChoisi, setLivreurChoisi] = useState<Record<string, string>>({});
   const [enCoursId, setEnCoursId] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  // Recherche par numéro ou par jour : remplace la liste des 50 dernières commandes tant qu'elle est active.
+  const [numeroRecherche, setNumeroRecherche] = useState("");
+  const [jourRecherche, setJourRecherche] = useState("");
+  const [recherche, setRecherche] = useState<{ libelle: string; resultats: CommandeHistorique[] } | null>(null);
+  const [rechercheEnCours, setRechercheEnCours] = useState(false);
+  const liste = recherche?.resultats ?? historiqueInitial;
+
+  async function chercher(parametre: "numero" | "jour", valeur: string) {
+    if (!valeur.trim()) return;
+    setErreur(null);
+    setRechercheEnCours(true);
+    try {
+      const reponse = await fetch(`/api/patron/commandes?${parametre}=${encodeURIComponent(valeur.trim())}`);
+      const data = await reponse.json().catch(() => ({}));
+      if (!reponse.ok) {
+        setErreur(data.error ?? "Recherche impossible.");
+        return;
+      }
+      const resultats = (data.commandes ?? []) as CommandeHistorique[];
+      setRecherche({
+        libelle: parametre === "numero" ? `Commande n° ${valeur.replace(/\D/g, "")}` : `Commandes du ${valeur.split("-").reverse().join("/")}`,
+        resultats,
+      });
+    } catch {
+      setErreur("Erreur réseau, réessaie.");
+    } finally {
+      setRechercheEnCours(false);
+    }
+  }
 
   async function corrigerPaiement(c: CommandeHistorique) {
     const nouveau = c.modePaiement === "cb" ? "especes" : "cb";
@@ -196,15 +225,62 @@ export function CommandesHistoriqueApp({
 
       {erreur && <p className="text-sm text-red-500">{erreur}</p>}
 
+      <div className="space-y-2 rounded border border-gray-700 p-3">
+        <p className="text-sm font-semibold">Retrouver une commande</p>
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void chercher("numero", numeroRecherche);
+          }}
+        >
+          <input
+            value={numeroRecherche}
+            onChange={(e) => setNumeroRecherche(e.target.value)}
+            inputMode="numeric"
+            placeholder="N° de commande (ex. 1750)"
+            className="w-56 rounded border border-gray-600 bg-transparent px-2 py-1.5 text-sm"
+          />
+          <button type="submit" disabled={rechercheEnCours || !numeroRecherche.trim()} className="rounded bg-white px-3 py-1.5 text-sm font-semibold text-black disabled:opacity-40">
+            Chercher
+          </button>
+        </form>
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void chercher("jour", jourRecherche);
+          }}
+        >
+          <input
+            type="date"
+            value={jourRecherche}
+            onChange={(e) => setJourRecherche(e.target.value)}
+            className="rounded border border-gray-600 bg-transparent px-2 py-1.5 text-sm"
+          />
+          <button type="submit" disabled={rechercheEnCours || !jourRecherche} className="rounded bg-white px-3 py-1.5 text-sm font-semibold text-black disabled:opacity-40">
+            Voir ce jour
+          </button>
+        </form>
+        {recherche && (
+          <p className="text-sm text-gray-300">
+            {recherche.libelle} : {recherche.resultats.length === 0 ? "aucune commande trouvée." : `${recherche.resultats.length} résultat${recherche.resultats.length > 1 ? "s" : ""}.`}{" "}
+            <button type="button" onClick={() => setRecherche(null)} className="underline">
+              Revenir aux dernières commandes
+            </button>
+          </p>
+        )}
+      </div>
+
       <ul className="space-y-2">
-        {historiqueInitial.map((c) => {
+        {liste.map((c) => {
           const statutSuivant = TRANSITIONS_PAR_CANAL[c.canal]?.[c.statut];
           const demandeLivreur = statutSuivant === "pris_par_livreur";
           const livreurSelectionne = livreurChoisi[c.id] ?? "";
 
           return (
             <li key={c.id} className="rounded border border-gray-700 p-3">
-              <details>
+              <details open={recherche !== null && recherche.resultats.length === 1}>
                 <summary className="cursor-pointer text-sm">
                   <span className="font-semibold">Commande #{c.numero}</span> — {libelleCanal(c.canal)} —{" "}
                   {c.nom || "?"} — <span className="text-gray-400">{LIBELLES_STATUT[c.statut]}</span>

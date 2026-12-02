@@ -2,6 +2,9 @@ import Link from "next/link";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
 import { FooterLegal } from "@/components/legal/footer-legal";
 import { dateMayotteIso } from "@/lib/commande-publique/creneau";
+import { LIBELLE_FIN_OFFRE_CANETTE, offreCanetteActive, offreCanetteComptoirActive } from "@/lib/commande-publique/offre-canette";
+import { obtenirCodesParrainageClientsConnus } from "@/lib/parrainage";
+import { messageInvitationAmi } from "@/lib/parrainage-textes";
 import { compterTamponsDisponibles } from "@/lib/fidelite/tampons";
 import { MONTANT_RECOMPENSE, NB_TAMPONS_RECOMPENSE, calculerProgressionCommande, formaterEuros, progressionTampons } from "@/lib/fidelite/regles";
 
@@ -45,11 +48,13 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
   let libelleHeure: string | null = heure ?? null;
   let messagesPoints: string[] = [];
   let messageParrainage: string | null = null;
+  let rappelCanette: string | null = null;
+  let messageInvitation: string | null = null;
   if (commande) {
     const supabase = createServiceSupabaseClient();
     const { data } = await supabase
       .from("commandes")
-      .select("paiement_statut, heure_souhaitee, montant, client_telephone, points_credites_le")
+      .select("paiement_statut, heure_souhaitee, montant, client_telephone, points_credites_le, created_at")
       .eq("id", commande)
       .maybeSingle();
     if (paiement === "stripe") {
@@ -98,6 +103,24 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
             : `Encore ${pluriel(manque, "point")} de fidélité pour avoir ${MONTANT_RECOMPENSE} € de récompense.`
         );
         messagesPoints = lignes;
+      }
+    }
+
+    // Rappel de la canette offerte : seulement si cette commande n'en a pas donné (moins de 10 € payés) et que l'offre est en cours.
+    if (data && Number(data.montant) < 10 && offreCanetteActive(dateMayotteIso())) {
+      rappelCanette = offreCanetteComptoirActive(dateMayotteIso())
+        ? `🎁 Pour ta prochaine commande : dès 10 € d'achat, 1 canette offerte, au restaurant ou sur 3sauces.fr, jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE}.`
+        : `🎁 Pour ta prochaine commande : dès 10 € d'achat sur 3sauces.fr, 1 canette offerte, jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE}.`;
+    }
+
+    // Invitation à parrainer : seulement pour un client déjà venu avant cette commande (jamais le jour de sa 1re commande).
+    if (data?.client_telephone) {
+      try {
+        const codes = await obtenirCodesParrainageClientsConnus([{ telephone: data.client_telephone, creeLe: data.created_at }]);
+        const code = [...codes.values()][0];
+        if (code) messageInvitation = messageInvitationAmi(code);
+      } catch {
+        messageInvitation = null;
       }
     }
 
@@ -150,6 +173,22 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
       )}
       {messageParrainage && (
         <div className="max-w-sm rounded-lg border border-[#0F8B9B] bg-teal-50 p-3 text-sm font-semibold text-gray-900">{messageParrainage}</div>
+      )}
+      {rappelCanette && (
+        <div className="max-w-sm rounded-lg border border-[#F2A53B] bg-amber-50 p-3 text-sm font-semibold text-gray-900">{rappelCanette}</div>
+      )}
+      {messageInvitation && (
+        <div className="max-w-sm space-y-2 rounded-lg border border-[#0F8B9B] bg-teal-50 p-3 text-sm text-gray-900">
+          <p className="font-semibold">🤝 Parraine un(e) ami(e) : il a ses points de fidélité doublés sur sa 1ʳᵉ commande, et toi tu gagnes 1 point de fidélité.</p>
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(messageInvitation)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block rounded-lg bg-[#2D5A27] px-3 py-2.5 text-center text-sm font-extrabold text-white"
+          >
+            Inviter un(e) ami(e) sur WhatsApp
+          </a>
+        </div>
       )}
       <Link href="/commander" className="mt-4 rounded bg-white px-4 py-2 text-sm font-semibold text-black">
         Nouvelle commande

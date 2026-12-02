@@ -8,6 +8,9 @@ import { enregistrerProfilClient } from "@/lib/profil-client-serveur";
 import { normaliserEmail } from "@/lib/email";
 import { demanderConfirmationEmail, emailEstConfirme, poserEmailNonConfirme } from "@/lib/fidelite/email-confirme";
 import { notifierPaiementConfirme, notifierCommandeRecue, notifierCommandeModifiee } from "@/lib/notifications/paiement";
+import { messageTempsFort } from "@/lib/commande-publique/temps-forts";
+import { TAUX_POINTS_AVEC_CANETTE, nombreCanettesOffertes, nombreCanettesOffertesComptoir } from "@/lib/commande-publique/offre-canette";
+import { suiviOffresCommande } from "@/lib/commande-publique/offres-commande";
 import {
   NOM_PRODUIT_VIANDE_SUPPLEMENTAIRE,
   MONTANT_OIGNONS_FRITS,
@@ -106,6 +109,8 @@ interface LignesValidees {
   coutMatiereTotal: number;
   coutIncomplet: boolean;
   produitParId: Map<string, { id: string; stock_jour: number | null }>;
+  /** Canettes offertes ajoutées par l'offre en cours (une par tranche de 10 € payés) : le taux de points de la commande passe à 0,5. */
+  nbCanettesOffertes: number;
 }
 
 /**
@@ -132,7 +137,13 @@ async function validerLignesCommande(
   boissonOfferteSaveursBrut: unknown,
   lignesExistantes?: { produitId?: string; quantite?: number }[],
   /** Points de fidélité (10 € chacun) que le client veut utiliser : la boisson 2 L offerte se calcule sur ce qu'il PAIE vraiment. */
-  nbTamponsDemandes = 0
+  nbTamponsDemandes = 0,
+  /** Saveurs choisies pour les canettes offertes de l'offre en cours (une par tranche de 10 € payés), comme sur le site. */
+  canetteOfferteSaveursBrut: unknown = undefined,
+  /** Jour de service de la commande (AAAA-MM-JJ) : l'offre canette ne vaut que les jours de l'offre. */
+  dateService: string = dateMayotteIso(),
+  /** Commande d'origine publique (site) modifiée ici : elle garde la règle du site (offre active depuis le 25/11), pas celle du comptoir. */
+  commandeDuSite = false
 ): Promise<LignesValidees> {
   if (!Array.isArray(lignesBrutes) || lignesBrutes.length === 0) {
     throw new ErreurValidation("Requête invalide : au moins une ligne de commande est requise.");
@@ -514,10 +525,57 @@ async function validerLignesCommande(
     }
   }
 
+  // Offre « 1 canette offerte par tranche de 10 € payés » (au comptoir comme sur le site, prolongée pendant les vacances, décision du
+  // patron 2026-12-01). Calculée sur ce que le client PAIE vraiment ; jamais avec des points de fidélité utilisés (pas de cumul d'offres).
+  const nbCanettesOffertes =
+    nbTamponsDemandes > 0
+      ? 0
+      : commandeDuSite
+        ? nombreCanettesOffertes(montantPourOffres, dateService)
+        : nombreCanettesOffertesComptoir(montantPourOffres, dateService);
+  if (nbCanettesOffertes > 0) {
+    const saveursBrutes = Array.isArray(canetteOfferteSaveursBrut) ? canetteOfferteSaveursBrut : [];
+    const saveursValidees = saveursBrutes.filter((s: unknown): s is string => typeof s === "string" && nomsSaveursValides.has(s));
+    if (saveursValidees.length !== nbCanettesOffertes) {
+      throw new ErreurValidation(
+        nbCanettesOffertes > 1
+          ? `Choisis une saveur pour chacune des ${nbCanettesOffertes} canettes offertes.`
+          : "Choisis une saveur disponible pour la canette offerte."
+      );
+    }
+    const { data: produitsCanette, error: erreurCanette } = await supabase
+      .from("produits")
+      .select("id, nom, cout_matiere")
+      .eq("categorie", "boisson")
+      .eq("actif", true)
+      .gt("nb_saveurs_max", 0)
+      .neq("nom", NOM_PRODUIT_BOISSON_OFFERTE)
+      .order("prix", { ascending: true })
+      .limit(1);
+    if (erreurCanette) throw new Error("Erreur serveur (canette offerte).");
+    const canette = produitsCanette?.[0];
+    if (canette) {
+      for (const saveur of saveursValidees) {
+        lignes.push({
+          produitId: canette.id,
+          nom: `${canette.nom} (offerte — offre du jour)`,
+          categorie: "boisson",
+          quantite: 1,
+          prixUnitaire: 0,
+          coutMatiereUnitaire: canette.cout_matiere ?? null,
+          viandes: [],
+          saveurs: [saveur],
+          canetteIncluse: false,
+          platIndex: null,
+        });
+      }
+    }
+  }
+
   const coutIncomplet = lignes.some((l) => l.coutMatiereUnitaire === null);
   const coutMatiereTotal = lignes.reduce((total, l) => total + (l.coutMatiereUnitaire ?? 0) * l.quantite, 0);
 
-  return { lignes, montantBrut, nbPlats, palierGroupe, coutMatiereTotal, coutIncomplet, produitParId };
+  return { lignes, montantBrut, nbPlats, palierGroupe, coutMatiereTotal, coutIncomplet, produitParId, nbCanettesOffertes };
 }
 
 /**
@@ -688,7 +746,9 @@ export async function POST(request: Request) {
       body.lignes,
       body.boissonOfferteSaveurs,
       undefined,
-      typeof body.nbTampons === "number" ? Math.floor(body.nbTampons) : 0
+      typeof body.nbTampons === "number" ? Math.floor(body.nbTampons) : 0,
+      body.canetteOfferteSaveurs,
+      dateCommande
     );
   } catch (e) {
     if (e instanceof ErreurValidation) {
@@ -697,7 +757,8 @@ export async function POST(request: Request) {
     console.error("[/api/caisse/commandes] échec validation :", e);
     return NextResponse.json({ error: "Erreur serveur, réessaie." }, { status: 500 });
   }
-  const { lignes, montantBrut, nbPlats, palierGroupe, coutMatiereTotal, coutIncomplet, produitParId } = validation;
+  const { lignes, montantBrut, nbPlats, palierGroupe, coutMatiereTotal, coutIncomplet, produitParId, nbCanettesOffertes } = validation;
+  const suiviOffres = suiviOffresCommande(lignes, dateCommande);
 
   let tamponsUtilises = 0;
   let montant = Math.round(montantBrut * 100) / 100;
@@ -834,6 +895,11 @@ export async function POST(request: Request) {
       canal: body.canal,
       contenu: lignes,
       ...(colonneModePrise ? { mode_prise: modePrise } : {}),
+      // Suivi des offres (comme le site) ; canette offerte : 20 € payés = 1 point de fidélité (taux 0,5).
+      offres_disponibles: suiviOffres.disponibles,
+      offres_appliquees: suiviOffres.appliquees,
+      nb_canettes_offertes: suiviOffres.nbCanettesOffertes,
+      ...(nbCanettesOffertes > 0 ? { taux_points: TAUX_POINTS_AVEC_CANETTE } : {}),
       montant,
       paiement_statut: paiementStatut,
       mode_paiement: body.modePaiement,
@@ -957,7 +1023,7 @@ export async function POST(request: Request) {
     tamponsAffiches: soldeTicket?.tampons ?? null,
     resteAvantProchainPoint: soldeTicket?.resteAvantProchainPoint ?? null,
     recompenseDisponible: soldeTicket?.recompenseDisponible ?? false,
-    messageDuMoment: messageMoment.actif && messageMoment.texte ? messageMoment.texte : null,
+    messageDuMoment: messageMoment.actif && messageMoment.texte ? messageMoment.texte : messageTempsFort(dateMayotteIso()),
   });
 }
 
@@ -1099,7 +1165,16 @@ export async function PATCH(request: Request) {
 
   let validation;
   try {
-    validation = await validerLignesCommande(supabase, body.lignes, body.boissonOfferteSaveurs, anciennesLignes);
+    validation = await validerLignesCommande(
+      supabase,
+      body.lignes,
+      body.boissonOfferteSaveurs,
+      anciennesLignes,
+      0, // une commande qui a utilisé des points de fidélité n'est jamais modifiable ici (voir plus haut)
+      body.canetteOfferteSaveurs,
+      dateCommande,
+      commandeExistante.commande_par === null
+    );
   } catch (e) {
     if (e instanceof ErreurValidation) {
       return NextResponse.json({ error: e.message }, { status: 400 });
@@ -1107,7 +1182,8 @@ export async function PATCH(request: Request) {
     console.error("[/api/caisse/commandes PATCH] échec validation :", e);
     return NextResponse.json({ error: "Erreur serveur, réessaie." }, { status: 500 });
   }
-  const { lignes, montantBrut, nbPlats, palierGroupe, coutMatiereTotal, coutIncomplet, produitParId } = validation;
+  const { lignes, montantBrut, nbPlats, palierGroupe, coutMatiereTotal, coutIncomplet, produitParId, nbCanettesOffertes } = validation;
+  const suiviOffres = suiviOffresCommande(lignes, dateCommande);
 
   // La remise de lancement doit survivre à une modification : sans ça, un
   // employé qui corrige juste une commande passée sur le site public en
@@ -1277,6 +1353,11 @@ export async function PATCH(request: Request) {
       heure_souhaitee: heureSouhaitee.toISOString(),
       nb_plats: nbPlats,
       palier_groupe: palierGroupe,
+      // Suivi des offres recalculé avec le nouveau contenu ; canette offerte : taux de points 0,5, sinon 1.
+      offres_disponibles: suiviOffres.disponibles,
+      offres_appliquees: suiviOffres.appliquees,
+      nb_canettes_offertes: suiviOffres.nbCanettesOffertes,
+      taux_points: nbCanettesOffertes > 0 ? TAUX_POINTS_AVEC_CANETTE : 1,
       // Remis à zéro pour que le ticket (déjà imprimé ou pas) reparte dans
       // la file de Server Direct Print avec le contenu à jour — sans ça,
       // une commande modifiée après son premier passage à l'impression ne

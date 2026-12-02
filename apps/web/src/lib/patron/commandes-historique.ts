@@ -3,8 +3,17 @@ import { createServiceSupabaseClient } from "@3sauces/supabase";
 import type { CommandeHistorique, EvenementHistorique, TempsPreparationEmploye } from "./commandes-historique-types";
 import type { PalierGroupe } from "@/lib/commande-publique/groupe-priorite";
 import type { LigneCommande } from "@/lib/caisse/types";
+import { plageJourMayotteUtc } from "@/lib/commande-publique/creneau";
 
 const LIMITE_COMMANDES = 50;
+/** Limite d'une recherche par jour : largement au-dessus du nombre de commandes d'une journée. */
+const LIMITE_COMMANDES_JOUR = 500;
+
+/** Recherche : une commande par son numéro, ou toutes les commandes d'un jour (AAAA-MM-JJ, heure de Mayotte). Sans filtre : les 50 dernières. */
+export interface FiltreHistorique {
+  numero?: number;
+  jour?: string;
+}
 
 /**
  * Historique complet des commandes récentes pour /patron : chaque
@@ -14,16 +23,24 @@ const LIMITE_COMMANDES = 50;
  * Requêtes séparées + fusion en JS (mêmes conventions que
  * lib/caisse/nouvelles-commandes.ts) plutôt qu'un join Supabase imbriqué.
  */
-export async function listerHistoriqueCommandes(): Promise<CommandeHistorique[]> {
+export async function listerHistoriqueCommandes(filtre: FiltreHistorique = {}): Promise<CommandeHistorique[]> {
   const supabase = createServiceSupabaseClient();
 
-  const { data: commandes, error: erreurCommandes } = await supabase
+  let requete = supabase
     .from("commandes")
     .select(
       "id, numero, canal, statut, nom_livraison, adresse_livraison, client_telephone, heure_souhaitee, created_at, palier_groupe, contenu, montant, mode_paiement, paiement_statut, motif_annulation, commentaire_livreur"
     )
-    .order("created_at", { ascending: false })
-    .limit(LIMITE_COMMANDES);
+    .order("created_at", { ascending: false });
+  if (filtre.numero !== undefined) {
+    requete = requete.eq("numero", filtre.numero).limit(5);
+  } else if (filtre.jour) {
+    const { debut, fin } = plageJourMayotteUtc(filtre.jour);
+    requete = requete.gte("created_at", debut.toISOString()).lt("created_at", fin.toISOString()).limit(LIMITE_COMMANDES_JOUR);
+  } else {
+    requete = requete.limit(LIMITE_COMMANDES);
+  }
+  const { data: commandes, error: erreurCommandes } = await requete;
 
   if (erreurCommandes) {
     throw new Error(`Impossible de charger l'historique : ${erreurCommandes.message}`);
