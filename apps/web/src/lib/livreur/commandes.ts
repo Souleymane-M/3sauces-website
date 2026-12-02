@@ -110,7 +110,7 @@ export async function listerLivraisonsEnAttente(livreurId: string): Promise<Livr
   const { data: commandes, error: erreurCommandes } = await supabase
     .from("commandes")
     .select(
-      "id, numero, statut, nom_livraison, adresse_livraison, client_telephone, montant, heure_souhaitee, contenu, nb_plats, paiement_statut, mode_paiement, palier_groupe, created_at, commande_par"
+      "id, numero, statut, statut_change_le, nom_livraison, adresse_livraison, client_telephone, montant, heure_souhaitee, contenu, nb_plats, paiement_statut, mode_paiement, palier_groupe, created_at, commande_par"
     )
     .eq("canal", "livraison")
     .in("statut", STATUTS_AVANT_PRISE_EN_CHARGE)
@@ -153,6 +153,8 @@ export async function listerLivraisonsEnAttente(livreurId: string): Promise<Livr
     creeLe: c.created_at,
     codeParrainage: c.client_telephone ? (codesAttente.get(c.client_telephone.replace(/\D/g, "").slice(-9)) ?? null) : null,
     pasEncorePrete: c.statut !== "pret",
+    statut: c.statut as "en_attente" | "en_preparation" | "pret",
+    statutDepuis: c.statut_change_le ?? c.created_at,
     exclu: exclusParCommande.get(c.id) === livreurId,
   }));
 
@@ -612,4 +614,56 @@ export async function relacherLivraison(
   if (erreurEvenement) {
     console.error("[livreur/commandes] échec journalisation relâchement :", erreurEvenement.message);
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// « Prête » par scan du ticket (demande du patron, 2026-12-02) : la personne de la cuisine ou du comptoir qui vient d'agrafer le ticket flashe
+// son QR avec le téléphone : la commande passe « prête » sans chercher dans une liste. Même machine à états que l'écran cuisine
+// (en attente → en préparation → prête, `changerStatutCommande`) : si la commande n'avait pas encore été lancée, les deux étapes sont
+// enregistrées d'un coup (le temps de préparation de cette commande est alors approximatif).
+// ---------------------------------------------------------------------------------------------------------------------
+
+export type ResultatPreteParScan =
+  | { type: "marquee"; numero: number }
+  | { type: "deja_prete"; numero: number }
+  | { type: "deja_prise"; numero: number }
+  | { type: "annulee"; numero: number }
+  | { type: "introuvable" };
+
+/** Commande liée à un QR de ticket livraison, ou null. */
+async function commandeDuQr(qrCode: string): Promise<{ id: string; numero: number; statut: StatutCommande; canal: string } | null> {
+  const supabase = createServiceSupabaseClient();
+  const { data: livraison } = await supabase.from("livraisons").select("commande_id").eq("qr_code", qrCode).maybeSingle();
+  if (!livraison) return null;
+  const { data: commande } = await supabase.from("commandes").select("id, numero, statut, canal").eq("id", livraison.commande_id).maybeSingle();
+  return commande ?? null;
+}
+
+/** Stade actuel de la commande d'un QR (pour décider quel écran afficher au patron, qui peut tout faire), ou null. */
+export async function lireStatutParQr(qrCode: string): Promise<{ numero: number; statut: StatutCommande } | null> {
+  const commande = await commandeDuQr(qrCode);
+  return commande ? { numero: commande.numero, statut: commande.statut } : null;
+}
+
+/** Marque « prête » la commande du QR scanné. Idempotent : un second scan renvoie `deja_prete` sans rien changer. */
+export async function marquerPretePourScan(qrCode: string, profilId: string, roleMetier: RoleMetier): Promise<ResultatPreteParScan> {
+  const commande = await commandeDuQr(qrCode);
+  if (!commande || commande.canal !== "livraison") return { type: "introuvable" };
+  if (commande.statut === "annulee") return { type: "annulee", numero: commande.numero };
+  if (commande.statut === "pret") return { type: "deja_prete", numero: commande.numero };
+  if (commande.statut !== "en_attente" && commande.statut !== "en_preparation") return { type: "deja_prise", numero: commande.numero };
+
+  if (commande.statut === "en_attente") {
+    await changerStatutCommande({ commandeId: commande.id, statut: "en_preparation", profilId, roleMetier });
+  }
+  await changerStatutCommande({ commandeId: commande.id, statut: "pret", profilId, roleMetier });
+  return { type: "marquee", numero: commande.numero };
+}
+
+/** Annule un « prête » fait par erreur : la commande revient « en préparation ». Sans effet si elle n'est plus « prête » (déjà prise par un livreur). */
+export async function annulerPretePourScan(qrCode: string, profilId: string, roleMetier: RoleMetier): Promise<{ annule: boolean; numero?: number }> {
+  const commande = await commandeDuQr(qrCode);
+  if (!commande || commande.statut !== "pret") return { annule: false, numero: commande?.numero };
+  await changerStatutCommande({ commandeId: commande.id, statut: "en_preparation", profilId, roleMetier });
+  return { annule: true, numero: commande.numero };
 }

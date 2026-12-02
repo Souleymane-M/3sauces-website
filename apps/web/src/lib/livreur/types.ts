@@ -44,6 +44,10 @@ export interface LivraisonAssignee {
 export interface LivraisonDisponible extends LivraisonAssignee {
   /** La cuisine n'a pas encore cliqué "Prête" — prise en charge quand même possible, juste un avertissement affiché. */
   pasEncorePrete: boolean;
+  /** Stade exact de la commande en cuisine (affiché en badge sur la liste « À récupérer »). */
+  statut: "en_attente" | "en_preparation" | "pret";
+  /** Depuis quand elle est dans ce stade (dernier changement de statut, sinon création) — ISO. */
+  statutDepuis: string;
   /** Ce livreur vient lui-même de relâcher cette livraison (cf. `relacherLivraison`) — ne peut pas la reprendre tout de suite, affichée mais sans bouton "prendre". */
   exclu: boolean;
 }

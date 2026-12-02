@@ -13,6 +13,7 @@ import { regrouperLignesParCategorie } from "@/lib/caisse/regroupement-lignes";
 import { formaterTelephoneAffichage, formaterTelephonePourAppel } from "@/lib/telephone";
 import { construireLienWhatsapp } from "@/lib/livreur/whatsapp";
 import { lieuDeLivraison, trierParLieu } from "@/lib/livreur/lieux";
+import { COULEUR_ETAT, LIBELLE_ETAT, compterParEtat, libelleDepuis, trierParEtat } from "@/lib/livreur/etats";
 
 // Défensif comme côté cuisine : d'anciennes commandes peuvent avoir un
 // `contenu` qui ne respecte pas exactement la forme actuelle de LigneCommande.
@@ -149,6 +150,14 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
     : livraisons;
   // Livraisons en cours classées par lieu (université, lycée, technopole, puis les villages), puis par heure dans chaque lieu.
   const livraisonsParLieu = trierParLieu(livraisonsFiltrees);
+  // « À récupérer » : stade de chaque commande (prête, en préparation, en attente) ; les prêtes en premier. `maintenant` se rafraîchit pour « depuis X min ».
+  const enAttenteParEtat = trierParEtat(enAttente);
+  const comptesEtat = compterParEtat(enAttente);
+  const [maintenant, setMaintenant] = useState(() => Date.now());
+  useEffect(() => {
+    const minuteur = setInterval(() => setMaintenant(Date.now()), 30_000);
+    return () => clearInterval(minuteur);
+  }, []);
 
   // Sondage en direct des deux listes — jamais pendant qu'une déclaration de
   // paiement ou une prise en charge est en cours, pour ne jamais écraser une
@@ -337,7 +346,12 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
           <h2 className="text-lg font-bold text-gray-900">
             {enAttente.length} livraison{enAttente.length > 1 ? "s" : ""} pas encore scannée{enAttente.length > 1 ? "s" : ""}
           </h2>
-          {enAttente.map((livraison) => (
+          <p className="flex flex-wrap gap-2 text-sm font-bold">
+            <span className={`rounded-full px-3 py-1 ${COULEUR_ETAT.pret}`}>{comptesEtat.pret} prête{comptesEtat.pret > 1 ? "s" : ""}</span>
+            <span className={`rounded-full px-3 py-1 ${COULEUR_ETAT.en_preparation}`}>{comptesEtat.en_preparation} en préparation</span>
+            <span className={`rounded-full px-3 py-1 ${COULEUR_ETAT.en_attente}`}>{comptesEtat.en_attente} en attente</span>
+          </p>
+          {enAttenteParEtat.map((livraison) => (
             <div key={livraison.id} className="rounded-xl border-2 border-dashed border-gray-300 p-4">
               <div className="flex items-baseline justify-between">
                 <span className="text-xl font-bold text-gray-900">Commande #{livraison.numero}</span>
@@ -345,9 +359,10 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
               </div>
               <p className="mt-1 text-lg text-gray-900">{livraison.nom}</p>
               <p className="text-base text-gray-700">{livraison.adresse}</p>
-              {livraison.pasEncorePrete && (
-                <p className="mt-1 text-sm font-semibold text-orange-600">⏳ Pas encore annoncée prête en cuisine</p>
-              )}
+              <p className="mt-1 flex flex-wrap items-center gap-2">
+                <span className={`rounded-full px-3 py-1 text-sm font-extrabold ${COULEUR_ETAT[livraison.statut]}`}>{LIBELLE_ETAT[livraison.statut]}</span>
+                <span className="text-sm text-gray-600">{libelleDepuis(livraison.statutDepuis, maintenant)}</span>
+              </p>
               <button
                 type="button"
                 onClick={() =>
