@@ -1564,7 +1564,7 @@ export function CommandeNouvelleApp({
       {paiementAnnule && (
         <div className="flex items-start justify-between gap-3 px-4 py-3 text-sm font-bold text-white" style={{ backgroundColor: "#8B2020" }} role="alert">
           <span>
-            Paiement non terminé : ta commande n&apos;est PAS validée. Ton panier est conservé : valide-le à nouveau (avec un autre moyen de paiement si besoin).
+            Paiement non terminé : ta commande n&apos;est PAS validée. Ton panier est conservé. <b>Si ta banque pose problème, choisis de payer en espèces à la livraison (ou au comptoir) : c&apos;est le même prix.</b> Sinon, tu peux réessayer le paiement en ligne.
           </span>
           <button type="button" onClick={() => setPaiementAnnule(false)} aria-label="Fermer ce message" className="shrink-0 text-lg leading-none">
             ✕
@@ -2381,6 +2381,11 @@ export function CommandeNouvelleApp({
                   </button>
                 ))}
               </div>
+            )}
+            {!commandeAvance && (
+              <p className="rounded-lg bg-sky-50 p-3 text-sm font-semibold text-sky-950">
+                ℹ️ Ta carte est refusée ou bloquée ? Certaines banques ont des difficultés en ce moment. Dans ce cas, choisis de <b>payer en espèces</b> à la livraison (ou au comptoir) : ta commande reste la même.
+              </p>
             )}
           </section>
 
