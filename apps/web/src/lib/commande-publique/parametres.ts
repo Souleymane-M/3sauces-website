@@ -3,6 +3,7 @@ import { createServiceSupabaseClient } from "@3sauces/supabase";
 import type { ParametresLivraisonPublic } from "./types";
 import { dateMayotteIso } from "./creneau";
 import { remiseLancementActive } from "./remise-lancement";
+import { chargerLieuxDesactives } from "./lieux-desactives";
 
 /**
  * Paramètres de livraison (créneaux, minimum de commande, zones autorisées),
@@ -46,6 +47,7 @@ export async function chargerParametresLivraisonPublics(): Promise<ParametresLiv
     zonesActives: (zones ?? []).map((z) => z.commune),
     siteOuvert: parametres.site_ouvert,
     livraisonActive: parametres.livraison_active,
+    lieuxDesactives: await chargerLieuxDesactives(supabase),
     joursFermeture: parametres.jours_fermeture,
     remiseLancementActive: remiseActive,
     remiseLancementFinLibelle: remiseActive

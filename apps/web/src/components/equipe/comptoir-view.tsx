@@ -408,7 +408,7 @@ export function ComptoirView({ profilId, nom, seuilAlerteMin }: { profilId: stri
             <EtatSiteApp ouvertInitial={catalogue.parametres.siteOuvert} />
           </div>
           <div className="flex-1">
-            <LivraisonActiveApp actifInitial={catalogue.parametres.livraisonActive} />
+            <LivraisonActiveApp actifInitial={catalogue.parametres.livraisonActive} lieuxDesactivesInitiaux={catalogue.parametres.lieuxDesactives} />
           </div>
         </div>
       )}

@@ -47,3 +47,27 @@ export function trierParLieu<T extends LivraisonTriable>(livraisons: T[]): T[] {
     return heure(x) - heure(y);
   });
 }
+
+export interface GroupeParLieu<T> {
+  lieu: string;
+  livraisons: T[];
+}
+
+/**
+ * Regroupe des livraisons par lieu SANS changer leur ordre à l'intérieur d'un lieu (l'appelant les a déjà triées). Les lieux sont classés
+ * par heure demandée la plus proche, puis par nom.
+ */
+export function grouperParLieu<T extends LivraisonTriable>(livraisons: T[]): GroupeParLieu<T>[] {
+  const heure = (l: T) => (l.heureSouhaitee ? new Date(l.heureSouhaitee).getTime() : Number.MAX_SAFE_INTEGER);
+  const groupes = new Map<string, T[]>();
+  for (const l of livraisons) {
+    const lieu = lieuDeLivraison(l.adresse);
+    const liste = groupes.get(lieu);
+    if (liste) liste.push(l);
+    else groupes.set(lieu, [l]);
+  }
+  const premiere = (liste: T[]) => Math.min(...liste.map(heure));
+  return [...groupes]
+    .map(([lieu, liste]) => ({ lieu, livraisons: liste }))
+    .sort((a, b) => premiere(a.livraisons) - premiere(b.livraisons) || a.lieu.localeCompare(b.lieu));
+}

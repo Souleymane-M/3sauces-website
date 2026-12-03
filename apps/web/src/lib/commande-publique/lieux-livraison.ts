@@ -98,3 +98,21 @@ export function lieuPrincipalDeAdresse(adresse: string | null | undefined): Lieu
   // Villages : uniquement l'adresse composée « Village — précision » (jamais un simple mot dans une saisie libre).
   return VILLAGES.find((v) => adresse && (adresse.trim() === v.nom || adresse.trim().startsWith(`${v.nom} — `))) ?? null;
 }
+
+/** Lieu d'une adresse composée « Lieu » ou « Lieu — précision » (caisse, commandes enregistrées) ; null si l'adresse ne commence par aucun lieu connu. */
+export function lieuDeLAdresse(adresse: string | null | undefined): LieuLivraison | null {
+  const a = (adresse ?? "").trim();
+  return TOUS_LES_LIEUX.find((l) => a.startsWith(l.nom)) ?? null;
+}
+
+/** « Technopole, Iloni » : noms des lieux désactivés (ids inconnus ignorés). */
+export function nomsLieux(ids: string[]): string {
+  return TOUS_LES_LIEUX.filter((l) => ids.includes(l.id))
+    .map((l) => l.nom)
+    .join(", ");
+}
+
+/** Message affiché au client / à la caissière quand le lieu choisi n'est plus livré. */
+export function messageLieuIndisponible(nomLieu: string): string {
+  return `La livraison vers ${nomLieu} est indisponible pour le moment. Choisis un autre lieu, ou le retrait sur place / à emporter.`;
+}

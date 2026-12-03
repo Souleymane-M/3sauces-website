@@ -1,3 +1,4 @@
+import { ViderPanier } from "@/components/commande-publique/vider-panier";
 import Link from "next/link";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
 import { FooterLegal } from "@/components/legal/footer-legal";
@@ -155,6 +156,7 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center">
+      {commande && <ViderPanier />}
       <p className="text-4xl">{paiementConfirme === false ? "⏳" : "✅"}</p>
       <h1 className="text-2xl font-bold">Votre commande est bien reçue</h1>
       {libelleHeure && (

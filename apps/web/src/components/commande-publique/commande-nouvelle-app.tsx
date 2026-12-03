@@ -43,7 +43,7 @@ import { FooterLegal } from "@/components/legal/footer-legal";
 import { PlanAcces } from "@/components/commande-publique/plan-acces";
 import { ConfigurateurNouveau } from "./configurateur-nouveau";
 import { SaveurModalPublique } from "./saveur-modal-publique";
-import { LIEUX_PRINCIPAUX, VILLAGES, creneauxLivraisonPossibles, libelleCreneauLieu, lieuPrincipalDeAdresse, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
+import { LIEUX_PRINCIPAUX, VILLAGES, creneauxLivraisonPossibles, libelleCreneauLieu, lieuPrincipalDeAdresse, nomsLieux, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
 import { CreneauPicker } from "./creneau-picker";
 import { DatePicker } from "./date-picker";
 import { CarteFidelite } from "./carte-fidelite";
@@ -362,6 +362,18 @@ export function CommandeNouvelleApp({
   const [envoiEnCours, setEnvoiEnCours] = useState(false);
   const [accepteCgv, setAccepteCgv] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  // Retour de Stripe sans avoir payé (bouton « retour » de la page de paiement) : on le dit au client et on lui garde son panier.
+  const [paiementAnnule, setPaiementAnnule] = useState(false);
+  useEffect(() => {
+    try {
+      if (new URLSearchParams(window.location.search).get("paiementAnnule") === "1") {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setPaiementAnnule(true);
+      }
+    } catch {
+      /* adresse non lisible : pas de message */
+    }
+  }, []);
   const [pulse, setPulse] = useState(false);
   // Commande groupée : plat choisi par le client pour les ajouts du bloc « Et avec ça ? » (jamais déduit).
   const [platEtAvecCa, setPlatEtAvecCa] = useState<number | null>(null);
@@ -1022,11 +1034,8 @@ export function CommandeNouvelleApp({
           setErreur(dataPaiement.error ?? "Impossible de démarrer le paiement en ligne.");
           return;
         }
-        try {
-          sessionStorage.removeItem(CLE_PANIER);
-        } catch {
-          // Non bloquant.
-        }
+        // Le panier n'est PAS vidé ici : si le client revient de la page de paiement sans payer, il le retrouve.
+        // Il est vidé sur la page de confirmation (voir ViderPanier).
         window.location.assign(dataPaiement.url);
         return;
       }
@@ -1552,6 +1561,16 @@ export function CommandeNouvelleApp({
 
   return (
     <div className={`min-h-screen ${enGroupe ? "pb-48" : "pb-28"}`} style={{ backgroundColor: FOND_PAGE }}>
+      {paiementAnnule && (
+        <div className="flex items-start justify-between gap-3 px-4 py-3 text-sm font-bold text-white" style={{ backgroundColor: "#8B2020" }} role="alert">
+          <span>
+            Paiement non terminé : ta commande n&apos;est PAS validée. Ton panier est conservé : valide-le à nouveau (avec un autre moyen de paiement si besoin).
+          </span>
+          <button type="button" onClick={() => setPaiementAnnule(false)} aria-label="Fermer ce message" className="shrink-0 text-lg leading-none">
+            ✕
+          </button>
+        </div>
+      )}
       {parrainActif && (vue === "menu" || vue === "panier") && (
         <div className="px-4 py-2.5 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
           🤝 {parrainActif.prenom ? `${parrainActif.prenom} t'invite chez 3 Sauces !` : "Quelqu'un t'invite chez 3 Sauces !"} Passe ta 1ʳᵉ commande de 10 € ou plus : tes points de fidélité sont doublés.
@@ -2126,19 +2145,24 @@ export function CommandeNouvelleApp({
                     <option value="">Choisis le lieu…</option>
                     <optgroup label="Lieux principaux">
                       {LIEUX_PRINCIPAUX.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.nom}
+                        <option key={l.id} value={l.id} disabled={parametres.lieuxDesactives.includes(l.id)}>
+                          {parametres.lieuxDesactives.includes(l.id) ? `${l.nom} — indisponible pour le moment` : l.nom}
                         </option>
                       ))}
                     </optgroup>
                     <optgroup label="Villages">
                       {VILLAGES.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.nom}
+                        <option key={l.id} value={l.id} disabled={parametres.lieuxDesactives.includes(l.id)}>
+                          {parametres.lieuxDesactives.includes(l.id) ? `${l.nom} — indisponible pour le moment` : l.nom}
                         </option>
                       ))}
                     </optgroup>
                   </select>
+                  {parametres.lieuxDesactives.length > 0 && (
+                    <p className="mt-1 text-sm font-semibold text-orange-800">
+                      Livraison indisponible pour le moment : {nomsLieux(parametres.lieuxDesactives)}. Choisis un autre lieu ou le retrait.
+                    </p>
+                  )}
                 </div>
                 {lieu && !lieu.sansPrecision && (
                   <div>

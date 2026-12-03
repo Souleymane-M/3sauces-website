@@ -12,7 +12,7 @@ import { piecesParPaquet, nomSansMultiplicateur } from "@/lib/pieces-produit";
 import { regrouperLignesParCategorie } from "@/lib/caisse/regroupement-lignes";
 import { formaterTelephoneAffichage, formaterTelephonePourAppel } from "@/lib/telephone";
 import { construireLienWhatsapp } from "@/lib/livreur/whatsapp";
-import { lieuDeLivraison, trierParLieu } from "@/lib/livreur/lieux";
+import { grouperParLieu, lieuDeLivraison, trierParLieu } from "@/lib/livreur/lieux";
 import { COULEUR_ETAT, LIBELLE_ETAT, compterParEtat, libelleDepuis, trierParEtat } from "@/lib/livreur/etats";
 
 // Défensif comme côté cuisine : d'anciennes commandes peuvent avoir un
@@ -162,6 +162,16 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
   // « À récupérer » : stade de chaque commande (prête, en préparation, en attente) ; les prêtes en premier. `maintenant` se rafraîchit pour « depuis X min ».
   const enAttenteParEtat = trierParEtat(enAttente);
   const comptesEtat = compterParEtat(enAttente);
+  // « À récupérer » classé par lieu de livraison (une ligne repliée par lieu, que le livreur ouvre) ; à l'intérieur d'un lieu : prêtes d'abord.
+  const groupesAttente = grouperParLieu(enAttenteParEtat);
+  const [lieuxAttenteOuverts, setLieuxAttenteOuverts] = useState<Set<string>>(new Set());
+  const basculerLieuAttente = (lieu: string) =>
+    setLieuxAttenteOuverts((prec) => {
+      const suivant = new Set(prec);
+      if (suivant.has(lieu)) suivant.delete(lieu);
+      else suivant.add(lieu);
+      return suivant;
+    });
   const [maintenant, setMaintenant] = useState(() => Date.now());
   useEffect(() => {
     const minuteur = setInterval(() => setMaintenant(Date.now()), 30_000);
@@ -360,7 +370,36 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
             <span className={`rounded-full px-3 py-1 ${COULEUR_ETAT.en_preparation}`}>{comptesEtat.en_preparation} en préparation</span>
             <span className={`rounded-full px-3 py-1 ${COULEUR_ETAT.en_attente}`}>{comptesEtat.en_attente} en attente</span>
           </p>
-          {enAttenteParEtat.map((livraison) => (
+          {groupesAttente.map((groupe) => {
+            const ouvert = lieuxAttenteOuverts.has(groupe.lieu);
+            const compte = compterParEtat(groupe.livraisons);
+            const premiereHeure = groupe.livraisons.find((l) => l.heureSouhaitee)?.heureSouhaitee ?? null;
+            return (
+              <Fragment key={groupe.lieu}>
+                <button
+                  type="button"
+                  onClick={() => basculerLieuAttente(groupe.lieu)}
+                  aria-expanded={ouvert}
+                  className="flex w-full items-center justify-between gap-2 rounded-xl bg-[#0D4F5B] px-4 py-4 text-left text-white active:opacity-80"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-xl font-extrabold">📍 {groupe.lieu}</span>
+                    <span className="mt-1 flex flex-wrap gap-1.5 text-xs font-bold">
+                      {compte.pret > 0 && <span className={`rounded-full px-2 py-0.5 ${COULEUR_ETAT.pret}`}>{compte.pret} prête{compte.pret > 1 ? "s" : ""}</span>}
+                      {compte.en_preparation > 0 && <span className={`rounded-full px-2 py-0.5 ${COULEUR_ETAT.en_preparation}`}>{compte.en_preparation} en préparation</span>}
+                      {compte.en_attente > 0 && <span className={`rounded-full px-2 py-0.5 ${COULEUR_ETAT.en_attente}`}>{compte.en_attente} en attente</span>}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-3">
+                    <span className="rounded-full bg-white px-3 py-1 text-lg font-extrabold text-[#0D4F5B]">{groupe.livraisons.length}</span>
+                    {premiereHeure && !ouvert && (
+                      <span className="text-sm font-semibold text-white/80">dès {formaterHeure(premiereHeure, groupe.livraisons[0].adresse)}</span>
+                    )}
+                    <span className="text-xl">{ouvert ? "▾" : "▸"}</span>
+                  </span>
+                </button>
+                {ouvert &&
+                  groupe.livraisons.map((livraison) => (
             <div key={livraison.id} className="rounded-xl border-2 border-dashed border-gray-300 p-4">
               <div className="flex items-baseline justify-between">
                 <span className="text-xl font-bold text-gray-900">Commande #{livraison.numero}</span>
@@ -428,7 +467,10 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
                 <p className="mt-2 text-sm font-semibold text-gray-600">📱 Flashe le QR du ticket au resto pour la prendre</p>
               )}
             </div>
-          ))}
+                  ))}
+              </Fragment>
+            );
+          })}
         </div>
       )}
 

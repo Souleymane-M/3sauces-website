@@ -14,7 +14,8 @@ import {
   heureDebutLivraison,
   prochainesDatesOuvertes,
 } from "@/lib/commande-publique/creneau";
-import { composerAdresseLivraison, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
+import { composerAdresseLivraison, messageLieuIndisponible, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
+import { chargerLieuxDesactives } from "@/lib/commande-publique/lieux-desactives";
 import { limiterDebit } from "@/lib/auth/rate-limit";
 import type {
   CanalPublic,
@@ -754,6 +755,9 @@ export async function POST(request: Request) {
       const lieu = trouverLieu(body.lieuId);
       if (!lieu) {
         return NextResponse.json({ error: "Lieu de livraison invalide." }, { status: 400 });
+      }
+      if ((await chargerLieuxDesactives(supabase)).includes(lieu.id)) {
+        return NextResponse.json({ error: messageLieuIndisponible(lieu.nom) }, { status: 400 });
       }
       if (lieu.creneaux && !lieu.creneaux.includes(creneauHeure)) {
         return NextResponse.json(

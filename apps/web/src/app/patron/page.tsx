@@ -1,3 +1,4 @@
+import { chargerLieuxDesactives } from "@/lib/commande-publique/lieux-desactives";
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth/get-session";
 import { PasswordForm } from "@/components/auth/password-form";
@@ -92,6 +93,7 @@ export default async function PatronPage() {
     clients,
     messageMoment,
     livraisonActive,
+    lieuxDesactives,
     terminauxSumup,
     historiqueTiroir,
     inscriptions,
@@ -117,6 +119,7 @@ export default async function PatronPage() {
     listerClientsAdmin(),
     chargerMessageDuMoment(),
     chargerLivraisonActive(),
+    chargerLieuxDesactives(),
     listerTerminauxSumupAdmin(),
     // Ne jamais casser tout /patron si la table du tiroir n'existe pas encore.
     listerHistoriqueTiroir().catch(() => []),
@@ -141,7 +144,7 @@ export default async function PatronPage() {
           <EtatSiteApp ouvertInitial={siteOuvert} />
         </div>
         <div className="flex-1">
-          <LivraisonActiveApp actifInitial={livraisonActive} />
+          <LivraisonActiveApp actifInitial={livraisonActive} lieuxDesactivesInitiaux={lieuxDesactives} />
         </div>
       </div>
 

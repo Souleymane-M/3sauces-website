@@ -10,6 +10,8 @@ import { demanderConfirmationEmail, emailEstConfirme, poserEmailNonConfirme } fr
 import { notifierPaiementConfirme, notifierCommandeRecue, notifierCommandeModifiee } from "@/lib/notifications/paiement";
 import { messageTempsFort } from "@/lib/commande-publique/temps-forts";
 import { TAUX_POINTS_AVEC_CANETTE, nombreCanettesOffertes, nombreCanettesOffertesComptoir } from "@/lib/commande-publique/offre-canette";
+import { chargerLieuxDesactives } from "@/lib/commande-publique/lieux-desactives";
+import { lieuDeLAdresse, messageLieuIndisponible } from "@/lib/commande-publique/lieux-livraison";
 import { suiviOffresCommande } from "@/lib/commande-publique/offres-commande";
 import {
   NOM_PRODUIT_VIANDE_SUPPLEMENTAIRE,
@@ -776,6 +778,10 @@ export async function POST(request: Request) {
     }
     if (!parametres.livraison_active || !zone || !communesActives.has(zone)) {
       return NextResponse.json({ error: "Livraison indisponible pour le moment." }, { status: 400 });
+    }
+    const lieuCaisse = lieuDeLAdresse(adresse);
+    if (lieuCaisse && (await chargerLieuxDesactives(supabase)).includes(lieuCaisse.id)) {
+      return NextResponse.json({ error: messageLieuIndisponible(lieuCaisse.nom) }, { status: 400 });
     }
   }
 

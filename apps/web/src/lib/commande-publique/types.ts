@@ -135,6 +135,8 @@ export interface ParametresLivraisonPublic {
   siteOuvert: boolean;
   /** Interrupteur dédié livraison, distinct de siteOuvert et des zones — configuré depuis /patron. */
   livraisonActive: boolean;
+  /** Ids des lieux de livraison coupés un par un (voir lieux-livraison.ts) ; l'interrupteur général reste prioritaire. */
+  lieuxDesactives: string[];
   /** Jours de fermeture hebdomadaire (0 = dimanche ... 6 = samedi), configurés depuis /patron. */
   joursFermeture: number[];
   /** Remise de lancement (-2€ dès 10€) active aujourd'hui — dates configurées depuis /patron. */

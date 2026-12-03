@@ -33,7 +33,7 @@ import { ConfigurateurNouveau } from "@/components/commande-publique/configurate
 import { SaveurModalPublique } from "@/components/commande-publique/saveur-modal-publique";
 import { QuantiteModalPublique } from "@/components/commande-publique/quantite-modal-publique";
 import { CreneauPicker } from "@/components/commande-publique/creneau-picker";
-import { LIEUX_PRINCIPAUX, TOUS_LES_LIEUX, VILLAGES, libelleCreneauLieu, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
+import { LIEUX_PRINCIPAUX, TOUS_LES_LIEUX, VILLAGES, libelleCreneauLieu, nomsLieux, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
 import { DatePicker } from "@/components/commande-publique/date-picker";
 import type { CommandePourImpression } from "@/lib/impression/types";
 import { jouerAlerteSonore } from "@/lib/impression/alerte-sonore";
@@ -2673,19 +2673,22 @@ export function CaisseApp({
                     </option>
                     <optgroup label="Lieux principaux">
                       {LIEUX_PRINCIPAUX.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.nom}
+                        <option key={l.id} value={l.id} disabled={parametres.lieuxDesactives.includes(l.id)}>
+                          {parametres.lieuxDesactives.includes(l.id) ? `${l.nom} — indisponible` : l.nom}
                         </option>
                       ))}
                     </optgroup>
                     <optgroup label="Villages">
                       {VILLAGES.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.nom}
+                        <option key={l.id} value={l.id} disabled={parametres.lieuxDesactives.includes(l.id)}>
+                          {parametres.lieuxDesactives.includes(l.id) ? `${l.nom} — indisponible` : l.nom}
                         </option>
                       ))}
                     </optgroup>
                   </select>
+                  {parametres.lieuxDesactives.length > 0 && (
+                    <p className="mt-1 text-xs font-semibold text-orange-700">Livraison indisponible pour le moment : {nomsLieux(parametres.lieuxDesactives)}.</p>
+                  )}
                 </div>
                 {/* Précision demandée seulement pour un village (mairie, CCAS, rue…) ; une ancienne adresse libre reste visible et modifiable. */}
                 {(() => {
