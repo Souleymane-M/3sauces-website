@@ -4,9 +4,13 @@ import { formaterTelephonePourWhatsapp } from "@/lib/telephone";
 
 /** Commandes de test du 2026-11 (jamais comptées dans les statistiques ni dans les listes de clients). */
 const COMMANDES_TEST = [1597, 1598, 1599, 1600];
-const JOURS_ACTIVITE = 30;
-
-export type SegmentWhatsapp = "sans_email" | "tous";
+/**
+ * Groupes selon la dernière commande du client : « actifs » (moins de 30 jours), « refroidis » (31 à 60 jours),
+ * « partis » (61 à 120 jours). Plus loin que 120 jours, on ne relance pas par WhatsApp.
+ */
+export type GroupeWhatsapp = "actifs" | "refroidis" | "partis";
+export type CibleWhatsapp = "sans_email" | "tous";
+const BORNES_JOURS: Record<GroupeWhatsapp, [number, number]> = { actifs: [0, 30], refroidis: [30, 60], partis: [60, 120] };
 
 export interface ClientWhatsapp {
   /** Numéro au format du lien WhatsApp (sans le +), prêt pour `https://wa.me/<numero>`. */
@@ -20,12 +24,13 @@ export interface ClientWhatsapp {
 }
 
 /**
- * Clients à relancer par WhatsApp (envoi à la main, un clic par client, depuis /patron) : ceux qui ont commandé ces 30 derniers jours, les
- * plus actifs d'abord. `sans_email` : seulement ceux qu'on ne peut pas joindre par email ; `tous` : tout le monde.
+ * Clients à relancer par WhatsApp (envoi à la main, un clic par client, depuis /patron), selon leur dernière commande (cf. `GroupeWhatsapp`),
+ * les plus fidèles d'abord. `sans_email` : seulement ceux qu'on ne peut pas joindre par email ; `tous` : tout le monde.
  */
-export async function listerClientsWhatsapp(segment: SegmentWhatsapp, limite: number): Promise<ClientWhatsapp[]> {
+export async function listerClientsWhatsapp(groupe: GroupeWhatsapp, cible: CibleWhatsapp, limite: number): Promise<ClientWhatsapp[]> {
   const supabase = createServiceSupabaseClient();
-  const depuis = new Date(Date.now() - JOURS_ACTIVITE * 86_400_000).toISOString();
+  const [joursMin, joursMax] = BORNES_JOURS[groupe];
+  const depuis = new Date(Date.now() - joursMax * 86_400_000).toISOString();
 
   const commandes: { client_telephone: string | null; created_at: string; prenom: string | null; numero: number }[] = [];
   for (let debut = 0; ; debut += 1000) {
@@ -44,6 +49,7 @@ export async function listerClientsWhatsapp(segment: SegmentWhatsapp, limite: nu
   }
 
   const parTelephone = new Map<string, { n: number; derniere: string; prenom: string }>();
+  // Commandes lues de la plus récente à la plus ancienne : la première rencontrée est la dernière commande du client.
   for (const c of commandes) {
     if (!c.client_telephone || COMMANDES_TEST.includes(c.numero)) continue;
     const actuel = parTelephone.get(c.client_telephone);
@@ -53,6 +59,12 @@ export async function listerClientsWhatsapp(segment: SegmentWhatsapp, limite: nu
       actuel.n++;
       if (!actuel.prenom && c.prenom) actuel.prenom = c.prenom.trim();
     }
+  }
+
+  // Seuls les clients dont la DERNIÈRE commande tombe dans la tranche du groupe (un client revenu depuis n'est plus « parti »).
+  for (const [tel, c] of [...parTelephone]) {
+    const age = (Date.now() - new Date(c.derniere).getTime()) / 86_400_000;
+    if (age <= joursMin && joursMin > 0) parTelephone.delete(tel);
   }
 
   const telephones = [...parTelephone.keys()];
@@ -79,7 +91,7 @@ export async function listerClientsWhatsapp(segment: SegmentWhatsapp, limite: nu
   });
 
   return liste
-    .filter((c) => segment === "tous" || !c.avecEmail)
+    .filter((c) => cible === "tous" || !c.avecEmail)
     .sort((a, b) => b.nbCommandes - a.nbCommandes || (a.derniereCommande < b.derniereCommande ? 1 : -1))
     .slice(0, Math.max(1, Math.min(limite, 400)));
 }
