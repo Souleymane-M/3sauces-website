@@ -142,6 +142,15 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
   const [onglet, setOnglet] = useState<"livraison" | "attente">("livraison");
   // Détail (articles, téléphone, montant) déplié sur les livraisons « À récupérer » : le livreur peut voir ce qu'il va prendre avant de flasher le QR.
   const [detailsAttenteOuverts, setDetailsAttenteOuverts] = useState<Set<string>>(new Set());
+  // Lieux de livraison dépliés (demande du patron, 2026-12-03) : tout est replié, c'est le livreur qui ouvre un lieu pour voir ses commandes.
+  const [lieuxOuverts, setLieuxOuverts] = useState<Set<string>>(new Set());
+  const basculerLieu = (lieu: string) =>
+    setLieuxOuverts((prec) => {
+      const suivant = new Set(prec);
+      if (suivant.has(lieu)) suivant.delete(lieu);
+      else suivant.add(lieu);
+      return suivant;
+    });
   const rechercheNormalisee = recherche.trim().toLowerCase();
   const livraisonsFiltrees = rechercheNormalisee
     ? livraisons.filter((l) =>
@@ -440,7 +449,30 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
       {(onglet === "livraison" ? livraisonsParLieu : []).map((livraison, indexLivraison) => {
         const lieu = lieuDeLivraison(livraison.adresse);
         const debutLieu = indexLivraison === 0 || lieuDeLivraison(livraisonsParLieu[indexLivraison - 1].adresse) !== lieu;
-        const nbDuLieu = livraisonsParLieu.filter((l) => lieuDeLivraison(l.adresse) === lieu).length;
+        const duLieu = livraisonsParLieu.filter((l) => lieuDeLivraison(l.adresse) === lieu);
+        const nbDuLieu = duLieu.length;
+        // Une recherche déplie tout (on veut voir les résultats) ; sinon seuls les lieux ouverts par le livreur sont dépliés.
+        const lieuOuvert = rechercheNormalisee !== "" || lieuxOuverts.has(lieu);
+        if (!lieuOuvert) {
+          if (!debutLieu) return null;
+          const premiereHeure = duLieu.find((l) => l.heureSouhaitee)?.heureSouhaitee ?? null;
+          return (
+            <button
+              key={livraison.id}
+              type="button"
+              onClick={() => basculerLieu(lieu)}
+              aria-expanded={false}
+              className="flex w-full items-center justify-between rounded-xl bg-[#0D4F5B] px-4 py-4 text-left text-white active:opacity-80"
+            >
+              <span className="text-xl font-extrabold">📍 {lieu}</span>
+              <span className="flex items-center gap-3">
+                <span className="rounded-full bg-white px-3 py-1 text-lg font-extrabold text-[#0D4F5B]">{nbDuLieu}</span>
+                {premiereHeure && <span className="text-sm font-semibold text-white/80">dès {formaterHeure(premiereHeure, livraison.adresse)}</span>}
+                <span className="text-xl">▸</span>
+              </span>
+            </button>
+          );
+        }
         const declaration = declarationsOuvertes[livraison.id];
         // Remise éventuelle (lancement et/ou récompense fidélité) : déduite
         // de l'écart entre la somme des lignes et le montant réellement dû —
@@ -452,9 +484,18 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
         return (
           <Fragment key={livraison.id}>
             {debutLieu && (
-              <h2 className="rounded-lg bg-[#0D4F5B] px-3 py-2 text-lg font-extrabold text-white">
-                📍 {lieu} <span className="font-semibold text-white/80">· {nbDuLieu} livraison{nbDuLieu > 1 ? "s" : ""}</span>
-              </h2>
+              <button
+                type="button"
+                onClick={() => basculerLieu(lieu)}
+                aria-expanded={true}
+                className="flex w-full items-center justify-between rounded-xl bg-[#0D4F5B] px-4 py-3 text-left text-white active:opacity-80"
+              >
+                <span className="text-lg font-extrabold">📍 {lieu}</span>
+                <span className="flex items-center gap-3">
+                  <span className="rounded-full bg-white px-3 py-1 text-base font-extrabold text-[#0D4F5B]">{nbDuLieu}</span>
+                  <span className="text-xl">▾</span>
+                </span>
+              </button>
             )}
           <div
             className="rounded-xl border-2 border-gray-200 p-4"
