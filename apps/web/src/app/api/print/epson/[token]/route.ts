@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { construireTicketClientXmlBrut, construireTicketActivationXmlBrut, construireBonCuisineXmlBrut } from "@/lib/impression/epos-print";
+import { construireFactureXmlBrut, construireTicketClientXmlBrut, construireTicketActivationXmlBrut, construireBonCuisineXmlBrut } from "@/lib/impression/epos-print";
 import { LOGO_TICKET } from "@/lib/impression/logo-ticket";
 import { analyserResultats } from "@/lib/impression/epos-response";
 import { marquerTicketRemis, marquerDernierTicketRemisImprime, listerCommandesDuJourAImprimer } from "@/lib/caisse/nouvelles-commandes";
@@ -92,7 +92,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     // Petit ticket d'activation (QR) : automatique pour un client avec points de fidélité et compte non activé quand aucun
     // ticket client complet ne sort (le ticket complet porte déjà le QR).
     const ticketActivation = commande.activationAImprimer ? [construireJob(construireTicketActivationXmlBrut(commande, LOGO_TICKET))] : [];
-    const jobs = commande.ticketClientSeul
+    const jobs = commande.factureA
+      ? construireJob(construireFactureXmlBrut(commande, LOGO_TICKET))
+      : commande.ticketClientSeul
       ? construireJob(construireTicketClientXmlBrut(commande, LOGO_TICKET))
       : [
           ...(commande.imprimerTicketClient ? [construireJob(construireTicketClientXmlBrut(commande, LOGO_TICKET))] : []),

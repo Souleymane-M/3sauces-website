@@ -342,6 +342,8 @@ export interface Database {
           imprimer_ticket_client: boolean;
           /** Vrai = la prochaine impression ne sort que le ticket client (voir migration 20261116090000). */
           ticket_client_seul: boolean;
+          /** Nom du client à facturer en attente d'impression (migration 20261203090000). */
+          facture_a_imprimer: string | null;
           points_doubles: boolean;
           /** Offres ouvertes pour cette commande du site (migration 20261127100000), déclenchées ou non. */
           offres_disponibles: string[];
@@ -391,6 +393,7 @@ export interface Database {
           statut_change_le?: string | null;
           imprimer_ticket_client?: boolean;
           ticket_client_seul?: boolean;
+          facture_a_imprimer?: string | null;
           points_doubles?: boolean;
           offres_disponibles?: string[];
           offres_appliquees?: string[];

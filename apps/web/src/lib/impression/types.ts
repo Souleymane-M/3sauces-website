@@ -56,4 +56,6 @@ export interface CommandePourImpression {
   compteNonActive: boolean;
   /** Compte non activé mais email déjà enregistré (un lien de confirmation lui a été envoyé) : le message demande de cliquer sur ce lien. */
   emailEnAttente: boolean;
+  /** Nom du client à facturer : si renseigné, c'est une FACTURE qui sort (et non les tickets habituels). Demandée depuis /patron. */
+  factureA?: string | null;
 }

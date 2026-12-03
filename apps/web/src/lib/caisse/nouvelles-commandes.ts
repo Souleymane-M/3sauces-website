@@ -9,7 +9,7 @@ import { calculerTamponsPourTicket } from "@/lib/fidelite/tampons";
 import { chargerMessageDuMoment } from "@/lib/patron/parametres";
 
 const SELECT_POUR_IMPRESSION =
-  "id, numero, canal, contenu, montant, mode_paiement, paiement_statut, nom_livraison, prenom, adresse_livraison, client_telephone, heure_souhaitee, created_at, nb_plats, commande_par, tampons_utilises, imprimer_ticket_client, ticket_client_seul";
+  "id, numero, canal, contenu, montant, mode_paiement, paiement_statut, nom_livraison, prenom, adresse_livraison, client_telephone, heure_souhaitee, created_at, nb_plats, commande_par, tampons_utilises, imprimer_ticket_client, ticket_client_seul, facture_a_imprimer";
 
 type LigneBrutePourImpression = {
   id: string;
@@ -30,6 +30,7 @@ type LigneBrutePourImpression = {
   tampons_utilises: number | null;
   imprimer_ticket_client: boolean;
   ticket_client_seul: boolean;
+  facture_a_imprimer?: string | null;
 };
 
 /**
@@ -125,6 +126,7 @@ export async function construireCommandesPourImpression(
       tamponsUtilises: c.tampons_utilises ?? 0,
       imprimerTicketClient: c.imprimer_ticket_client,
       ticketClientSeul: c.ticket_client_seul,
+      factureA: c.facture_a_imprimer ?? null,
       compteNonActive: !!c.client_telephone && (etatActivationParTelephone.get(c.client_telephone) ?? "active") !== "active",
       emailEnAttente: !!c.client_telephone && etatActivationParTelephone.get(c.client_telephone) === "email_en_attente",
       // Petit ticket d'activation : seulement si aucun ticket client complet ne sort (il porte déjà le message et le QR).
@@ -336,7 +338,7 @@ export async function listerCommandesDuJourAImprimer(): Promise<CommandePourImpr
  * que la remise d'une commande sur place / à emporter (`ticket_client_seul`). L'imprimante réseau ne reprend que les commandes de moins de
  * 48 h (`DELAI_RATTRAPAGE_IMPRESSION_MS`) : au-delà, la demande ne sortirait jamais, donc on la refuse avec un message clair.
  */
-export async function demanderTicketClientSeul(commandeId: string): Promise<void> {
+async function verifierCommandeReimprimable(commandeId: string): Promise<void> {
   const supabase = createServiceSupabaseClient();
   const { data: commande, error: erreurLecture } = await supabase
     .from("commandes")
@@ -355,13 +357,35 @@ export async function demanderTicketClientSeul(commandeId: string): Promise<void
   if (Date.now() - new Date(commande.created_at).getTime() > DELAI_RATTRAPAGE_IMPRESSION_MS) {
     throw new Error("Commande de plus de 48 heures : l'impression automatique n'est plus possible.");
   }
+}
 
+export async function demanderTicketClientSeul(commandeId: string): Promise<void> {
+  await verifierCommandeReimprimable(commandeId);
+  const supabase = createServiceSupabaseClient();
   const { error } = await supabase
     .from("commandes")
     .update({ imprimer_ticket_client: true, ticket_client_seul: true, ticket_imprime_le: null, ticket_remis_le: null })
     .eq("id", commandeId);
   if (error) {
     throw new Error(`Impossible de demander l'impression : ${error.message}`);
+  }
+}
+
+/**
+ * Imprime une FACTURE (ticket 80 mm) au nom d'un client, depuis /patron (demande du patron, 2026-12-03) : même file que le ticket client
+ * seul, mais le nom à facturer est mémorisé dans `facture_a_imprimer` ; il est effacé quand l'imprimante confirme l'impression.
+ */
+export async function demanderFacture(commandeId: string, nomClient: string): Promise<void> {
+  const nom = nomClient.trim().replace(/\s+/g, " ");
+  if (nom.length < 2 || nom.length > 80) throw new Error("Écris le nom à facturer (2 à 80 caractères).");
+  await verifierCommandeReimprimable(commandeId);
+  const supabase = createServiceSupabaseClient();
+  const { error } = await supabase
+    .from("commandes")
+    .update({ facture_a_imprimer: nom, imprimer_ticket_client: true, ticket_client_seul: true, ticket_imprime_le: null, ticket_remis_le: null })
+    .eq("id", commandeId);
+  if (error) {
+    throw new Error(`Impossible de demander la facture : ${error.message}`);
   }
 }
 
@@ -422,6 +446,8 @@ export async function marquerDernierTicketRemisImprime(): Promise<void> {
   if (error) {
     throw new Error(`Impossible de marquer le ticket comme imprimé : ${error.message}`);
   }
+  // Facture imprimée : on efface le nom à facturer (sans effet, et sans erreur bloquante, s'il n'y en avait pas).
+  await supabase.from("commandes").update({ facture_a_imprimer: null }).eq("id", data.id).not("facture_a_imprimer", "is", null);
 }
 
 /**

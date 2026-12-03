@@ -747,6 +747,67 @@ function construireContenuTicketClient(
   return b.xml();
 }
 
+function formaterDateSeule(iso: string): string {
+  return new Intl.DateTimeFormat("fr-FR", { timeZone: "Indian/Mayotte", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(iso));
+}
+
+/**
+ * FACTURE au nom d'un client (demande du patron, 2026-12-03) : émetteur, client, détail des articles (quantité, prix unitaire, total),
+ * total, règlement et mention de TVA. Le numéro reprend celui de la commande (« F » + numéro).
+ */
+function construireContenuFacture(
+  commande: CommandePourImpression,
+  logo: { base64: string; largeur: number; hauteur: number } | null
+): string {
+  const b = creerConstructeurTicket();
+  const eur = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
+  if (logo) {
+    b.brut(styleTexte({ align: "center" }));
+    b.brut(`<image width="${logo.largeur}" height="${logo.hauteur}" color="color_1" mode="mono">${logo.base64}</image>`);
+  }
+  b.ligne("FACTURE", { align: "center", gras: true, taille: 2 });
+  b.ligne(`N° F${commande.numero}`, { align: "center", gras: true, taille: 1 });
+  b.ligne(`Date de la facture : ${formaterDateSeule(new Date().toISOString())}`, { align: "left", gras: false, taille: 1 });
+  b.ligne(`Date de la vente : ${formaterDateSeule(commande.creeLe)}`, { align: "left", gras: false, taille: 1 });
+  b.ligne(`Commande ${formaterNumeroTicket(commande.numero)}`, { align: "left", gras: false, taille: 1 });
+  separateur(b);
+  b.ligne("ÉMETTEUR", { align: "left", gras: true, taille: 1 });
+  b.ligne("3 Sauces - Entreprise individuelle", { gras: false, taille: 1 });
+  b.ligne("841 Boulevard du Soleil Levant", { gras: false, taille: 1 });
+  b.ligne("Iloni, 97660 Dembéni, Mayotte", { gras: false, taille: 1 });
+  b.ligne("SIRET 532 276 581 00040", { gras: false, taille: 1 });
+  b.ligne("Tél : 06 39 63 81 78", { gras: false, taille: 1 });
+  separateur(b);
+  b.ligne("FACTURÉ À", { align: "left", gras: true, taille: 1 });
+  b.ligne((commande.factureA ?? "").trim().toUpperCase(), { align: "left", gras: true, taille: 2 });
+  if (commande.canal === "livraison" && commande.adresse) b.ligne(`Livraison : ${commande.adresse}`, { gras: false, taille: 1 });
+  separateur(b);
+  for (const l of commande.lignes) {
+    b.ligne(l.nom, { align: "left", gras: true, taille: 1 });
+    b.ligne(`${l.quantite} x ${l.prixUnitaire.toFixed(2).replace(".", ",")} € = ${eur(l.quantite * l.prixUnitaire)}`, { gras: false, taille: 1 }, "  ");
+  }
+  separateur(b);
+  const brut = commande.lignes.reduce((s, l) => s + l.prixUnitaire * l.quantite, 0);
+  if (Math.abs(brut - commande.montant) > 0.005) b.ligne(`Sous-total : ${eur(brut)}`, { gras: false, taille: 1 });
+  b.ligne(`TOTAL : ${eur(commande.montant)}`, { gras: true, taille: 2 });
+  b.ligne(
+    commande.dejaPayee ? `Facture acquittée - payée (${libelleModePaiement(commande.modePaiement).toLowerCase()}), sans escompte.` : "À régler à réception.",
+    { gras: false, taille: 1 }
+  );
+  separateur(b);
+  b.ligne("TVA non applicable, art. 293 B du CGI", { align: "center", gras: false, taille: 1 });
+  b.ligne(CONTACT_RESTAURANT, { align: "center", gras: true, taille: 1 });
+  b.brut(`<feed line="2"/><cut type="feed"/>`);
+  return b.xml();
+}
+
+export function construireFactureXmlBrut(
+  commande: CommandePourImpression,
+  logo: { base64: string; largeur: number; hauteur: number } | null
+): string {
+  return eposPrintSeul(construireContenuFacture(commande, logo));
+}
+
 export function construireTicketClientXml(
   commande: CommandePourImpression,
   logo: { base64: string; largeur: number; hauteur: number } | null

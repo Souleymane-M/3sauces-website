@@ -155,6 +155,26 @@ export function CommandesHistoriqueApp({
     }
   }
 
+  async function imprimerFacture(c: CommandeHistorique) {
+    const nom = window.prompt(`Facture de la commande #${String(c.numero).padStart(4, "0")} (${c.montant.toFixed(2)} €).\nNom du client à facturer :`, "");
+    if (!nom || !nom.trim()) return;
+    setMessageImpression((m) => ({ ...m, [c.id]: "Envoi de la facture à l'imprimante…" }));
+    try {
+      const reponse = await fetch("/api/patron/commandes/imprimer-facture", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ commandeId: c.id, nom }),
+      });
+      const data = await reponse.json().catch(() => ({}));
+      setMessageImpression((m) => ({
+        ...m,
+        [c.id]: reponse.ok ? "✓ Facture envoyée : elle sort à l'imprimante du restaurant (quelques secondes)." : (data.error ?? "Impression impossible."),
+      }));
+    } catch {
+      setMessageImpression((m) => ({ ...m, [c.id]: "Erreur réseau, réessaie." }));
+    }
+  }
+
   async function corrigerPaiement(c: CommandeHistorique) {
     const nouveau = c.modePaiement === "cb" ? "especes" : "cb";
     if (
@@ -341,6 +361,13 @@ export function CommandesHistoriqueApp({
                       className="rounded border border-gray-500 px-2 py-1 text-xs font-semibold text-gray-300"
                     >
                       🖨️ Imprimer le ticket client
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => imprimerFacture(c)}
+                      className="rounded border border-gray-500 px-2 py-1 text-xs font-semibold text-gray-300"
+                    >
+                      🧾 Facture
                     </button>
                     {messageImpression[c.id] && <span className="text-xs text-gray-300">{messageImpression[c.id]}</span>}
                   </div>
