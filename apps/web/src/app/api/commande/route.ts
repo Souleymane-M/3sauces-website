@@ -41,6 +41,7 @@ import { lireProfilClient } from "@/lib/profil-client";
 import { pointsDoublesApplicables } from "@/lib/fidelite/points-doubles";
 import { offreMenuEtudiantOuverte, offrirMenusEtudiant } from "@/lib/commande-publique/offre-menu-etudiant";
 import { appliquerPoulet2e, offrePoulet2eActive } from "@/lib/commande-publique/offre-poulet-2e";
+import { appliquerSnack2e, offreSnack2eActive } from "@/lib/commande-publique/offre-snack-2e";
 import { suiviOffresCommande } from "@/lib/commande-publique/offres-commande";
 import { enregistrerProfilClient } from "@/lib/profil-client-serveur";
 import { nombreBoxOffertes, NB_SAUCES_CADEAU, NOM_AILES_CADEAU, NOM_FRITES_CADEAU } from "@/lib/commande-publique/offre-cadeau";
@@ -717,7 +718,14 @@ export async function POST(request: Request) {
     nbPairesPoulet = offrePoulet.nbPaires;
     lignes.splice(0, lignes.length, ...offrePoulet.lignes);
   }
-  const offreSpeciale = nbMenusOfferts > 0 || nbPairesPoulet > 0;
+  // Offre « 1 snack acheté, le 2ᵉ à -50 % » (site public, vendredi 04/12/2026) : mêmes règles que le 2ᵉ demi-poulet.
+  let nbPairesSnack = 0;
+  if (offreSnack2eActive(dateCommande) && !veutUtiliserPoints && nbMenusOfferts === 0) {
+    const offreSnack = appliquerSnack2e(lignes);
+    nbPairesSnack = offreSnack.nbPaires;
+    lignes.splice(0, lignes.length, ...offreSnack.lignes);
+  }
+  const offreSpeciale = nbMenusOfferts > 0 || nbPairesPoulet > 0 || nbPairesSnack > 0;
   if (body.menuEtudiantOffert === true && nbMenusOfferts === 0) {
     return NextResponse.json(
       { error: "L'offre « menu étudiant offert » n'est plus disponible (offre terminée, ou tes points de fidélité sont utilisés). Ton panier est recalculé." },

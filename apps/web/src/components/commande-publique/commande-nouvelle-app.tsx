@@ -50,6 +50,7 @@ import { CarteFidelite } from "./carte-fidelite";
 import { MONTANT_RECOMPENSE, NB_TAMPONS_RECOMPENSE, calculerProgressionCommande, progressionTampons, texteProgressionCommande } from "@/lib/fidelite/regles";
 import { nomsNouveautesDuJour } from "@/lib/commande-publique/nouveautes";
 import { nombrePairesPoulet, offrePoulet2eActive, remiseUnitairePoulet2e } from "@/lib/commande-publique/offre-poulet-2e";
+import { LIBELLE_SNACKS_2E, estSnack2e, nombrePairesSnack, offreSnack2eActive, remiseUnitaireSnack2e } from "@/lib/commande-publique/offre-snack-2e";
 import { MENUS_POUR_UN_OFFERT, REDUCTION_MENU_OFFERT, nombreMenusOfferts, offreMenuEtudiantOuverte } from "@/lib/commande-publique/offre-menu-etudiant";
 import { visuelOffreDuJour } from "@/lib/commande-publique/visuels-offres";
 import { LIBELLE_FIN_OFFRE_CANETTE, MONTANT_PAR_CANETTE_OFFERTE, nombreCanettesOffertes, offreCanetteActive, TAUX_POINTS_AVEC_CANETTE } from "@/lib/commande-publique/offre-canette";
@@ -543,8 +544,17 @@ export function CommandeNouvelleApp({
   const offrePouletOuverte = offrePoulet2eActive(dateCommande);
   const nbPairesPoulet = offrePouletOuverte && nbTamponsEffectif === 0 && nbMenusOfferts === 0 ? nombrePairesPoulet(nbFormulesPoulet) : 0;
   const remisePoulet2e = prixFormulesPoulet.slice(0, nbPairesPoulet).reduce((t, p) => t + remiseUnitairePoulet2e(p), 0);
-  const offreSpecialeActive = nbMenusOfferts > 0 || nbPairesPoulet > 0;
-  const total = totalBrut - remiseMenusOfferts - remisePoulet2e;
+  // Offre « 1 snack acheté, le 2ᵉ à -50 % » (vendredi 04/12) : une remise par paire de snacks de la liste ; mêmes règles (points de fidélité, pas de cumul).
+  const prixSnacks2e = panier
+    .filter((l) => estSnack2e(l.produit.nom))
+    .flatMap((l) => Array.from({ length: l.quantite }, () => prixLigne(l)))
+    .sort((x, y) => x - y);
+  const nbSnacks2e = prixSnacks2e.length;
+  const offreSnackOuverte = offreSnack2eActive(dateCommande);
+  const nbPairesSnack = offreSnackOuverte && nbTamponsEffectif === 0 && nbMenusOfferts === 0 ? nombrePairesSnack(nbSnacks2e) : 0;
+  const remiseSnack2e = prixSnacks2e.slice(0, nbPairesSnack).reduce((t, p) => t + remiseUnitaireSnack2e(p), 0);
+  const offreSpecialeActive = nbMenusOfferts > 0 || nbPairesPoulet > 0 || nbPairesSnack > 0;
+  const total = totalBrut - remiseMenusOfferts - remisePoulet2e - remiseSnack2e;
   const choixRecompenseRequis = maxTamponsUtilisables > 0 && !choixRecompenseFait;
   const livraisonPossible = parametres.livraisonActive && parametres.zonesActives.length > 0;
   const totalApresTampons = Math.max(0, total - nbTamponsEffectif * MONTANT_RECOMPENSE);
@@ -1223,6 +1233,9 @@ export function CommandeNouvelleApp({
             </p>
           </div>
           {produit.description && <p className="text-sm text-gray-800">{produit.description}</p>}
+          {estSnack2e(produit.nom) && offreSnack2eActive(aujourdHui) && (
+            <p className="text-sm font-extrabold text-[#8B2020]">🌮 Aujourd&apos;hui : le 2ᵉ à -50 % !</p>
+          )}
           {nouveaute && produit.nom === NOM_PRODUIT_FORMULE_POULET && offrePoulet2eActive(aujourdHui) && (
             <p className="text-sm font-extrabold text-[#8B2020]">🍗 Aujourd&apos;hui : le 2ᵉ demi-poulet à -50 % !</p>
           )}
@@ -1493,6 +1506,18 @@ export function CommandeNouvelleApp({
         ? `${nbMenusOfferts > 1 ? `${nbMenusOfferts} Menus Étudiants offerts` : "1 Menu Étudiant offert"} : −${euros(remiseMenusOfferts)}`
         : nbPairesPoulet > 0
           ? `${nbPairesPoulet > 1 ? `${nbPairesPoulet} demi-poulets à -50 %` : "2ᵉ demi-poulet à -50 %"} : −${euros(remisePoulet2e)}`
+          : nbPairesSnack > 0
+            ? `${nbPairesSnack > 1 ? `${nbPairesSnack} snacks à -50 %` : "2ᵉ snack à -50 %"} : −${euros(remiseSnack2e)}`
+            : null;
+  // Message de l'offre « 2ᵉ snack à -50 % » : explication, encouragement, ou refus si les points de fidélité sont utilisés.
+  const messageOffreSnack2e = !offreSnackOuverte
+    ? null
+    : nbTamponsEffectif > 0 && nbSnacks2e >= 2
+      ? "🌮 2ᵉ snack à -50 % : non cumulable avec tes points de fidélité. Décoche tes points de fidélité pour en profiter."
+      : nbPairesSnack > 0
+        ? "🌮 Ton 2ᵉ snack est à -50 % ! Offre non cumulable : pas de canette offerte ni de points de fidélité sur cette commande."
+        : nbSnacks2e === 1
+          ? `🌮 Offre du jour : ajoute un 2ᵉ snack (${LIBELLE_SNACKS_2E}), le moins cher est à -50 % !`
           : null;
   // Message de l'offre « 2ᵉ demi-poulet à -50 % » : explication, encouragement, ou refus si les points de fidélité sont utilisés.
   const messageOffrePoulet2e = !offrePouletOuverte
@@ -1580,6 +1605,10 @@ export function CommandeNouvelleApp({
       {offreMenuOuverte ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
           🎁 AUJOURD&apos;HUI SEULEMENT : 3 Menus Étudiants achetés = le 4ᵉ OFFERT !
+        </div>
+      ) : offreSnack2eActive(aujourdHui) ? (
+        <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
+          🌮 AUJOURD&apos;HUI SEULEMENT sur 3sauces.fr : 1 snack acheté = le 2ᵉ à -50 % ! ({LIBELLE_SNACKS_2E})
         </div>
       ) : offrePoulet2eActive(aujourdHui) && !!formulePouletBandeau && formulePouletBandeau.stockJour !== 0 && !produitFerme(formulePouletBandeau) ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
@@ -1943,6 +1972,7 @@ export function CommandeNouvelleApp({
             </div>
             {messageOffreMenuEtudiant && <p className="mt-1 text-sm font-extrabold text-[#8B2020]">{messageOffreMenuEtudiant}</p>}
             {messageOffrePoulet2e && <p className="mt-1 text-sm font-extrabold text-[#8B2020]">{messageOffrePoulet2e}</p>}
+            {messageOffreSnack2e && <p className="mt-1 text-sm font-extrabold text-[#8B2020]">{messageOffreSnack2e}</p>}
             {messageTotalApayer && (
               <p className="mt-1 text-sm font-bold text-[#2D5A27]">
                 {messageTotalApayer} · Total à payer : {euros(montantAPayer)}
