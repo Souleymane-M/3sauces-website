@@ -86,7 +86,7 @@ function versCommandeCuisine(c: {
  */
 export async function listerCommandesActives(): Promise<CommandeCuisine[]> {
   const supabase = createServiceSupabaseClient();
-  const { fin } = plageJourMayotteUtc(dateMayotteIso());
+  const { debut, fin } = plageJourMayotteUtc(dateMayotteIso());
   const { data, error } = await supabase
     .from("commandes")
     .select(SELECT_COMMANDES_CUISINE)
@@ -98,8 +98,10 @@ export async function listerCommandesActives(): Promise<CommandeCuisine[]> {
     .or("mode_paiement.neq.stripe,paiement_statut.eq.paye")
     // Une commande à l'avance (jour de retrait futur) reste invisible en
     // cuisine jusqu'à son vrai jour — jamais préparée en avance par erreur.
-    // Pas de borne basse : une commande plus ancienne restée non terminale
-    // (cas anormal) doit continuer à apparaître, pas disparaître silencieusement.
+    // Borne basse = début du jour (demande du patron, 2026-12-04) : les commandes des jours précédents restées non terminées
+    // n'encombrent plus la caisse ; elles ne disparaissent pas, elles sont listées dans /patron > Commandes
+    // (« À traiter plus tard », cf. `listerCommandesAnciennesNonTraitees`).
+    .gte("heure_souhaitee", debut.toISOString())
     .lt("heure_souhaitee", fin.toISOString())
     .order("heure_souhaitee", { ascending: true, nullsFirst: false })
     .order("created_at", { ascending: true });
@@ -129,12 +131,13 @@ export async function listerCommandesActives(): Promise<CommandeCuisine[]> {
  */
 export async function compterCommandesActives(): Promise<number> {
   const supabase = createServiceSupabaseClient();
-  const { fin } = plageJourMayotteUtc(dateMayotteIso());
+  const { debut, fin } = plageJourMayotteUtc(dateMayotteIso());
   const { count, error } = await supabase
     .from("commandes")
     .select("id", { count: "exact", head: true })
     .not("statut", "in", `(${STATUTS_TERMINAUX.join(",")})`)
     .or("mode_paiement.neq.stripe,paiement_statut.eq.paye")
+    .gte("heure_souhaitee", debut.toISOString())
     .lt("heure_souhaitee", fin.toISOString());
   if (error) throw new Error(`Impossible de compter les commandes : ${error.message}`);
   return count ?? 0;
@@ -242,12 +245,13 @@ export async function listerCommandesAVenir(): Promise<CommandeCuisine[]> {
  */
 export async function listerCommandesNonCloturees(): Promise<CommandeCuisine[]> {
   const supabase = createServiceSupabaseClient();
-  const { fin } = plageJourMayotteUtc(dateMayotteIso());
+  const { debut, fin } = plageJourMayotteUtc(dateMayotteIso());
   const { data, error } = await supabase
     .from("commandes")
     .select(SELECT_COMMANDES_CUISINE)
     .not("statut", "in", "(livre,remis_au_client,annulee)")
     .or("mode_paiement.neq.stripe,paiement_statut.eq.paye")
+    .gte("heure_souhaitee", debut.toISOString())
     .lt("heure_souhaitee", fin.toISOString())
     .order("heure_souhaitee", { ascending: true });
 
@@ -256,6 +260,50 @@ export async function listerCommandesNonCloturees(): Promise<CommandeCuisine[]> 
   }
 
   return (data ?? []).map(versCommandeCuisine);
+}
+
+export interface CommandeAncienneNonTraitee {
+  id: string;
+  numero: number;
+  creeLe: string;
+  statut: string;
+  paiementStatut: string;
+  modePaiement: string;
+  montant: number;
+  canal: string;
+  client: string;
+  adresse: string | null;
+  telephone: string | null;
+}
+
+/**
+ * Commandes des jours PRÉCÉDENTS restées non terminées (ni livrées, ni remises, ni annulées) : retirées de la caisse, de la cuisine et de
+ * l'écran « fin de service » (demande du patron, 2026-12-04) pour ne pas gêner le service, mais jamais perdues : elles sont listées ici,
+ * dans /patron > Commandes, en attendant d'être traitées une à une. Aucune donnée n'est modifiée.
+ */
+export async function listerCommandesAnciennesNonTraitees(): Promise<CommandeAncienneNonTraitee[]> {
+  const supabase = createServiceSupabaseClient();
+  const { debut } = plageJourMayotteUtc(dateMayotteIso());
+  const { data, error } = await supabase
+    .from("commandes")
+    .select("id, numero, created_at, statut, paiement_statut, mode_paiement, montant, canal, nom_livraison, prenom, adresse_livraison, client_telephone")
+    .not("statut", "in", "(livre,remis_au_client,annulee)")
+    .lt("heure_souhaitee", debut.toISOString())
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(`Impossible de charger les anciennes commandes : ${error.message}`);
+  return (data ?? []).map((c) => ({
+    id: c.id,
+    numero: c.numero,
+    creeLe: c.created_at,
+    statut: c.statut,
+    paiementStatut: c.paiement_statut ?? "non_paye",
+    modePaiement: c.mode_paiement ?? "",
+    montant: c.montant,
+    canal: c.canal,
+    client: (c.prenom ?? c.nom_livraison ?? "").trim(),
+    adresse: c.adresse_livraison,
+    telephone: c.client_telephone,
+  }));
 }
 
 export async function listerLivreursActifs(): Promise<LivreurActif[]> {
