@@ -646,6 +646,20 @@ function enveloppeEposPrint(contenu: string): string {
   return `<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>${eposPrintSeul(contenu)}</s:Body></s:Envelope>`;
 }
 
+/**
+ * Bandeau « déjà payé » en blanc sur noir et en gros, impossible à rater (demande du patron, 2026-12-04 : une cliente avait déjà payé en
+ * ligne et on lui a fait payer une seconde fois). Un paiement en ligne jamais confirmé a son propre bandeau d'alerte.
+ */
+function imprimerBandeauPaiement(b: ConstructeurTicket, commande: CommandePourImpression): void {
+  if (commande.dejaPayee) {
+    b.ligne(` ${libellePayeeTicket(commande.modePaiement)} `, { align: "center", gras: true, taille: 2, surligne: true });
+    b.ligne(" NE RIEN ENCAISSER ", { align: "center", gras: true, taille: 2, surligne: true });
+  } else if (commande.modePaiement === "stripe") {
+    b.ligne(" PAIEMENT EN LIGNE NON CONFIRME ", { align: "center", gras: true, taille: 2, surligne: true });
+    b.ligne(" VERIFIER AVANT DE REMETTRE ", { align: "center", gras: true, taille: 1, surligne: true });
+  }
+}
+
 function construireContenuTicketClient(
   commande: CommandePourImpression,
   logo: { base64: string; largeur: number; hauteur: number } | null
@@ -667,13 +681,9 @@ function construireContenuTicketClient(
     b.ligne(libelleCanal(commande.canal).toUpperCase(), { align: "center", gras: true, taille: 2 });
   }
 
-  if (commande.dejaPayee) {
-    b.ligne("DÉJÀ PAYÉE", { align: "center", gras: true, taille: 2 });
-  } else if (commande.modePaiement === "stripe") {
-    // Paiement en ligne choisi mais jamais confirmé (abandon de checkout) : ne jamais annoncer « déjà payé » sur la seule
-    // foi du mode choisi. Bug réel constaté le 2026-10-21, commande #455.
-    b.ligne("PAIEMENT EN LIGNE NON CONFIRMÉ", { align: "center", gras: true, taille: 1 });
-  }
+  // Paiement en ligne choisi mais jamais confirmé (abandon de checkout) : ne jamais annoncer « déjà payé » sur la seule
+  // foi du mode choisi (bug réel constaté le 2026-10-21, commande #455).
+  imprimerBandeauPaiement(b, commande);
 
   // Livraison : le nom figure dans le bloc encadré plus bas. Sinon, le numéro est déjà en en-tête : nom seulement s'il existe.
   if (commande.canal !== "livraison" && commande.nom.trim()) {
@@ -701,6 +711,7 @@ function construireContenuTicketClient(
     b.ligne(`Points de fidélité utilisés : -${remise.toFixed(2)} €`, { gras: true, taille: 1 });
   }
   b.ligne(`TOTAL : ${commande.montant.toFixed(2)} €`, { gras: true, taille: 2 });
+  if (commande.dejaPayee) b.ligne("(déjà payé : rien à encaisser)", { gras: true, taille: 1 });
   if (!commande.dejaPayee) {
     b.ligne(`Paiement : ${libelleModePaiement(commande.modePaiement)}`, { gras: false, taille: 1 });
   }
@@ -908,11 +919,7 @@ function construireContenuBonCuisine(commande: CommandePourImpression): string {
   // Date et heure de prise de la commande, comme sur le ticket client — demande du patron, 2026-11-02.
   b.ligne(`Commandé le ${formaterDateHeure(commande.creeLe)}`, { align: "center", gras: true, taille: 1 });
 
-  if (commande.dejaPayee) {
-    b.ligne(libellePayeeTicket(commande.modePaiement), { align: "center", gras: true, taille: 1 });
-  } else if (commande.modePaiement === "stripe") {
-    b.ligne("PAIEMENT EN LIGNE NON CONFIRMÉ", { align: "center", gras: true, taille: 1 });
-  }
+  imprimerBandeauPaiement(b, commande);
   b.ligne(nomOuNumeroAffiche(commande), { align: "center", gras: true, taille: 2 });
   if (commande.clientTelephone) {
     b.ligne(`Tél : ${formaterTelephoneAffichage(commande.clientTelephone)}`, { align: "center", gras: true, taille: 1 });

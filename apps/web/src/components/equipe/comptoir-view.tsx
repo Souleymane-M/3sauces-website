@@ -8,6 +8,7 @@ import type { ParametresLivraisonPublic } from "@/lib/commande-publique/types";
 import type { CommandeAModifier } from "@/lib/caisse/modification";
 import type { LivraisonAEncaisser } from "@/lib/encaissements-livraison-types";
 import { formaterTelephoneAffichage } from "@/lib/telephone";
+import { libellePayee } from "@/lib/libelle-paiement";
 import { CaisseApp } from "@/components/caisse/caisse-app";
 import { BandeauFondsCaisse, TiroirCaisseApp } from "@/components/caisse/tiroir-caisse-app";
 import { EncaissementsLivraisonCaisse } from "@/components/caisse/encaissements-livraison-caisse";
@@ -464,10 +465,24 @@ export function ComptoirView({ profilId, nom, seuilAlerteMin }: { profilId: stri
                   {c.adresse && <p className="text-sm text-gray-500">{c.adresse}</p>}
                 </div>
                 <div className="text-right">
-                  <p className="font-bold text-black">{c.montant.toFixed(2)} €</p>
+                  <p className={c.dejaPayee ? "font-bold text-gray-400" : "font-bold text-black"}>{c.montant.toFixed(2)} €</p>
                   <p className="text-xs text-gray-500">{c.statut === "pret" ? "Prête" : c.statut}</p>
                 </div>
               </div>
+              {/* Paiement bien visible (demande du patron, 2026-12-04) : une cliente avait déjà payé en ligne et on lui a fait payer une seconde fois. */}
+              {c.dejaPayee ? (
+                <p className="mt-2 rounded bg-[#2D5A27] px-3 py-2 text-center text-sm font-extrabold text-white">
+                  ✅ {libellePayee(c.modePaiement)} — NE RIEN ENCAISSER
+                </p>
+              ) : c.modePaiement === "stripe" ? (
+                <p className="mt-2 rounded bg-red-700 px-3 py-2 text-center text-sm font-extrabold text-white">
+                  ⚠️ PAIEMENT EN LIGNE NON ABOUTI — vérifie avant de remettre
+                </p>
+              ) : (
+                <p className="mt-2 rounded bg-orange-100 px-3 py-1.5 text-center text-sm font-extrabold text-orange-900">
+                  {c.canal === "livraison" ? "À encaisser à la livraison" : "À ENCAISSER"} : {c.montant.toFixed(2)} €
+                </p>
+              )}
               <div className="mt-2 flex flex-wrap gap-2">
                 {c.statut === "pret" && c.canal !== "livraison" && (
                   <button
