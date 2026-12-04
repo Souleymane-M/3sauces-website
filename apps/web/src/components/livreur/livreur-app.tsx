@@ -549,7 +549,7 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
             <p className="mt-1 text-lg text-gray-900">{livraison.nom}</p>
             <p className="text-lg text-gray-700">{livraison.adresse}</p>
             {livraison.clientTelephone && (
-              <a href={`tel:${formaterTelephonePourAppel(livraison.clientTelephone)}`} className="text-base font-semibold text-[#8B2020] underline">
+              <a href={`tel:${formaterTelephonePourAppel(livraison.clientTelephone)}`} className="inline-block py-1.5 text-base font-semibold text-[#8B2020] underline">
                 📞 {formaterTelephoneAffichage(livraison.clientTelephone)}
               </a>
             )}
@@ -564,7 +564,7 @@ export function LivreurApp({ livraisonsInitiales, enAttenteInitiales }: LivreurA
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setWhatsappOuverts((prec) => new Set(prec).add(livraison.id))}
-                  className={`mt-2 flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-bold ${
+                  className={`mt-6 flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-bold ${
                     ouvert ? "bg-gray-100 text-gray-500" : "bg-[#25D366] text-white"
                   }`}
                 >
