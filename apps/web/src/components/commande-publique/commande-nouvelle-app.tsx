@@ -1517,7 +1517,7 @@ export function CommandeNouvelleApp({
       : nbPairesSnack > 0
         ? "🌮 Ton 2ᵉ snack est à -50 % ! Offre non cumulable : pas de canette offerte ni de points de fidélité sur cette commande."
         : nbSnacks2e === 1
-          ? `🌮 Offre du jour : ajoute un 2ᵉ snack (${LIBELLE_SNACKS_2E}), le moins cher est à -50 % !`
+          ? `🌮 Offre du jour : ajoute un 2ᵉ snack (${LIBELLE_SNACKS_2E}), il est à -50 % !`
           : null;
   // Message de l'offre « 2ᵉ demi-poulet à -50 % » : explication, encouragement, ou refus si les points de fidélité sont utilisés.
   const messageOffrePoulet2e = !offrePouletOuverte
