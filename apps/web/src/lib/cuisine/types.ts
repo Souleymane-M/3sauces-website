@@ -88,6 +88,8 @@ export interface LivraisonEnCours {
   paiementPartiel: boolean;
   /** Vrai = saisie en caisse par un employé, faux = passée par le client sur le site public. */
   origineCaisse: boolean;
+  /** Déjà payée (en ligne ou autre) : valider la livraison ne demande alors aucun encaissement. */
+  dejaPayee: boolean;
 }
 
 /**

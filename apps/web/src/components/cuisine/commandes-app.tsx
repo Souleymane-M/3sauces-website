@@ -190,6 +190,73 @@ function lireIdentitePersistee(): { identite: EmployeActif | null; derniereActiv
   }
 }
 
+/**
+ * Réimpression au choix (demande du patron, 2026-12-05) : « les deux tickets », « ticket client seul » (il porte le QR code du
+ * livreur) ou « bon de cuisine seul » — avant, les deux sortaient toujours ensemble.
+ */
+function BoutonReimpression({ commandeId }: { commandeId: string }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [enCours, setEnCours] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function reimprimer(choix: "les_deux" | "client" | "cuisine") {
+    setEnCours(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/cuisine/reimprimer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ commandeId, choix }),
+      });
+      if (res.ok) {
+        setMessage("🖨️ Renvoyé à l'imprimante");
+        setOuvert(false);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage(`⚠️ ${data.error ?? "Impression impossible."}`);
+      }
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  const options: { choix: "les_deux" | "client" | "cuisine"; libelle: string }[] = [
+    { choix: "client", libelle: "🧾 Ticket client seul (avec le QR code livreur)" },
+    { choix: "cuisine", libelle: "🍳 Bon de cuisine seul" },
+    { choix: "les_deux", libelle: "🖨️ Les deux tickets" },
+  ];
+
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        onClick={() => setOuvert((v) => !v)}
+        disabled={enCours}
+        className="w-full rounded border border-gray-300 py-2 text-sm font-semibold text-gray-700 disabled:opacity-50"
+      >
+        {enCours ? "…" : "🖨️ Réimprimer…"}
+      </button>
+      {ouvert && (
+        <div className="mt-2 space-y-2 rounded border border-gray-300 bg-gray-50 p-2">
+          <p className="text-sm font-semibold text-gray-700">Que veux-tu imprimer ?</p>
+          {options.map((o) => (
+            <button
+              key={o.choix}
+              type="button"
+              onClick={() => reimprimer(o.choix)}
+              disabled={enCours}
+              className="w-full rounded border border-gray-400 bg-white py-2 text-sm font-semibold text-black disabled:opacity-50"
+            >
+              {o.libelle}
+            </button>
+          ))}
+        </div>
+      )}
+      {message && <p className="mt-1 text-center text-sm text-gray-600">{message}</p>}
+    </div>
+  );
+}
+
 interface CarteCommandeProps {
   commande: CommandeCuisine;
   demanderChangement: (commandeId: string, statut: string, livreurId?: string, motif?: string, remise?: ChoixRemise) => void;
@@ -198,25 +265,8 @@ interface CarteCommandeProps {
 
 function CarteCommande({ commande, demanderChangement, demanderAnnulation }: CarteCommandeProps) {
   const [detailOuvert, setDetailOuvert] = useDetailAvecRepliAuto();
-  const [reimpressionEnCours, setReimpressionEnCours] = useState(false);
-  const [reimpressionFaite, setReimpressionFaite] = useState(false);
   // Remise d'une commande sur place / à emporter : fenêtre « vrai mode de paiement + ticket client ».
   const [remiseOuverte, setRemiseOuverte] = useState(false);
-
-  async function reimprimer() {
-    setReimpressionEnCours(true);
-    setReimpressionFaite(false);
-    try {
-      const res = await fetch("/api/cuisine/reimprimer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ commandeId: commande.id }),
-      });
-      if (res.ok) setReimpressionFaite(true);
-    } finally {
-      setReimpressionEnCours(false);
-    }
-  }
 
   const statutSuivant = TRANSITIONS_PAR_CANAL[commande.canal]?.[commande.statut];
   // Depuis le 2026-10-15 : la cuisine ne désigne plus le livreur — le
@@ -419,14 +469,7 @@ function CarteCommande({ commande, demanderChangement, demanderAnnulation }: Car
           </button>
         </div>
       )}
-      <button
-        type="button"
-        onClick={reimprimer}
-        disabled={reimpressionEnCours}
-        className="mt-2 w-full rounded border border-gray-300 py-2 text-sm font-semibold text-gray-700 disabled:opacity-50"
-      >
-        {reimpressionEnCours ? "…" : reimpressionFaite ? "🖨️ Renvoyé à l'imprimante" : "🖨️ Réimprimer (ticket perdu)"}
-      </button>
+      <BoutonReimpression commandeId={commande.id} />
     </div>
   );
 }
@@ -437,31 +480,73 @@ function CarteCommande({ commande, demanderChangement, demanderAnnulation }: Car
  * sans stresser") : un bandeau orange fixe, pas d'animation, mais bien
  * distinct du reste de l'écran.
  */
+/**
+ * Valider la livraison depuis la cuisine (demande du patron, 2026-12-05) : il arrive qu'une commande soit livrée alors que le livreur
+ * ne l'a jamais clôturée, ou qu'elle ait été signalée « impossible à livrer » puis livrée quand même. Si elle n'est pas déjà payée,
+ * on choisit comment le client a payé (espèces ou carte).
+ */
+function BoutonLivreeCuisine({
+  livraison,
+  resoudreLivraison,
+}: {
+  livraison: LivraisonEnCours;
+  resoudreLivraison: (commandeId: string, action: "livree", modePaiement?: "especes" | "cb") => void;
+}) {
+  const [ouvert, setOuvert] = useState(false);
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={() => {
+          if (livraison.dejaPayee) {
+            if (window.confirm(`Confirmer que la commande #${livraison.numero} a bien été livrée ?`)) resoudreLivraison(livraison.id, "livree");
+          } else {
+            setOuvert((v) => !v);
+          }
+        }}
+        className="w-full rounded bg-[#2D5A27] py-3 text-base font-bold text-white"
+      >
+        ✅ Elle a été livrée
+      </button>
+      {ouvert && !livraison.dejaPayee && (
+        <div className="mt-2 space-y-2 rounded border border-gray-300 bg-gray-50 p-2">
+          <p className="text-sm font-semibold text-gray-700">Le client a payé {livraison.montant.toFixed(2)} € comment ?</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setOuvert(false);
+                resoudreLivraison(livraison.id, "livree", "especes");
+              }}
+              className="flex-1 rounded border border-gray-400 bg-white py-2 text-sm font-semibold text-black"
+            >
+              💵 Espèces
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOuvert(false);
+                resoudreLivraison(livraison.id, "livree", "cb");
+              }}
+              className="flex-1 rounded border border-gray-400 bg-white py-2 text-sm font-semibold text-black"
+            >
+              💳 Carte
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface CarteLivraisonEnCoursProps {
   livraison: LivraisonEnCours;
-  resoudreLivraison: (commandeId: string, action: "remettre" | "annuler" | "classer") => void;
+  resoudreLivraison: (commandeId: string, action: "remettre" | "annuler" | "classer" | "livree", modePaiement?: "especes" | "cb") => void;
 }
 
 function CarteLivraisonEnCours({ livraison, resoudreLivraison }: CarteLivraisonEnCoursProps) {
   const ancienne = estAncienne(livraison.creeLe);
   const [detailOuvert, setDetailOuvert] = useDetailAvecRepliAuto();
-  const [reimpressionEnCours, setReimpressionEnCours] = useState(false);
-  const [reimpressionFaite, setReimpressionFaite] = useState(false);
-
-  async function reimprimer() {
-    setReimpressionEnCours(true);
-    setReimpressionFaite(false);
-    try {
-      const res = await fetch("/api/cuisine/reimprimer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ commandeId: livraison.id }),
-      });
-      if (res.ok) setReimpressionFaite(true);
-    } finally {
-      setReimpressionEnCours(false);
-    }
-  }
 
   return (
     <div
@@ -552,14 +637,8 @@ function CarteLivraisonEnCours({ livraison, resoudreLivraison }: CarteLivraisonE
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={reimprimer}
-        disabled={reimpressionEnCours}
-        className="mt-2 w-full rounded border border-gray-300 py-2 text-sm font-semibold text-gray-700 disabled:opacity-50"
-      >
-        {reimpressionEnCours ? "…" : reimpressionFaite ? "🖨️ Renvoyé à l'imprimante" : "🖨️ Réimprimer (ticket perdu)"}
-      </button>
+      {!livraison.paiementPartiel && <BoutonLivreeCuisine livraison={livraison} resoudreLivraison={resoudreLivraison} />}
+      <BoutonReimpression commandeId={livraison.id} />
     </div>
   );
 }
@@ -766,12 +845,12 @@ export function CommandesApp({ commandesInitiales, aVenirInitial, enLivraisonIni
     demanderChangement(commandeId, "annulee", undefined, motif);
   }
 
-  async function appliquerResolutionLivraison(commandeId: string, action: "remettre" | "annuler" | "classer", profilId: string) {
+  async function appliquerResolutionLivraison(commandeId: string, action: "remettre" | "annuler" | "classer" | "livree", profilId: string, modePaiement?: "especes" | "cb") {
     setErreur(null);
     const reponse = await fetch("/api/cuisine/livraison-echec", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ commandeId, action, profilId }),
+      body: JSON.stringify({ commandeId, action, profilId, modePaiement }),
     });
     if (!reponse.ok) {
       const data = await reponse.json().catch(() => ({}));
@@ -781,10 +860,10 @@ export function CommandesApp({ commandesInitiales, aVenirInitial, enLivraisonIni
     await rafraichir();
   }
 
-  function resoudreLivraison(commandeId: string, action: "remettre" | "annuler" | "classer") {
+  function resoudreLivraison(commandeId: string, action: "remettre" | "annuler" | "classer" | "livree", modePaiement?: "especes" | "cb") {
     if (action === "annuler" && !window.confirm("Confirmer l'annulation de cette commande ?")) return;
     const executer = (identite: EmployeActif) => {
-      appliquerResolutionLivraison(commandeId, action, identite.profilId);
+      appliquerResolutionLivraison(commandeId, action, identite.profilId, modePaiement);
     };
     if (employeActif) {
       executer(employeActif);

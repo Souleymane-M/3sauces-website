@@ -157,7 +157,7 @@ export async function listerLivraisonsEnCours(): Promise<LivraisonEnCours[]> {
   const { data: commandes, error } = await supabase
     .from("commandes")
     .select(
-      "id, numero, statut, contenu, montant, nom_livraison, client_telephone, adresse_livraison, heure_souhaitee, created_at, alerte_signalee, alerte_note, alerte_signalee_le, commande_par"
+      "id, numero, statut, contenu, montant, nom_livraison, client_telephone, adresse_livraison, heure_souhaitee, created_at, alerte_signalee, alerte_note, alerte_signalee_le, commande_par, paiement_statut"
     )
     .eq("canal", "livraison")
     // En cours de livraison, ou livrée mais avec un paiement partiel encore à traiter (alerte non classée).
@@ -203,6 +203,7 @@ export async function listerLivraisonsEnCours(): Promise<LivraisonEnCours[]> {
       alerteSignaleeLe: c.alerte_signalee_le,
       paiementPartiel: c.statut === "livre",
       origineCaisse: c.commande_par !== null,
+      dejaPayee: c.paiement_statut === "paye",
     };
   });
 
@@ -658,8 +659,10 @@ export async function cloturerCommandeFinService({
 export async function resoudreLivraisonSignalee(
   commandeId: string,
   profilId: string,
-  action: "remettre" | "annuler" | "classer",
-  motif?: string
+  action: "remettre" | "annuler" | "classer" | "livree",
+  motif?: string,
+  /** Pour "livree" : comment le client a payé, quand la commande n'est pas déjà payée. */
+  modePaiement?: "especes" | "cb"
 ): Promise<void> {
   const supabase = createServiceSupabaseClient();
 
@@ -676,11 +679,43 @@ export async function resoudreLivraisonSignalee(
 
   const { data: commande, error: erreurCommande } = await supabase
     .from("commandes")
-    .select("id, statut, contenu, alerte_signalee, alerte_note")
+    .select("id, statut, contenu, alerte_signalee, alerte_note, canal, montant, paiement_statut, mode_paiement")
     .eq("id", commandeId)
     .maybeSingle();
   if (erreurCommande || !commande) {
     throw new Error("Commande introuvable.");
+  }
+  // Livraison faite malgré tout (signalée « impossible », ou jamais clôturée par le livreur) : l'équipe la valide depuis la cuisine.
+  // Même enchaînement que la déclaration du livreur : paiement enregistré, puis passage à « livrée ».
+  if (action === "livree") {
+    if (commande.canal !== "livraison" || commande.statut !== "pris_par_livreur") {
+      throw new Error("Cette commande n'est pas en cours de livraison.");
+    }
+    if (commande.paiement_statut !== "paye") {
+      if (modePaiement !== "especes" && modePaiement !== "cb") {
+        throw new Error("Indique comment le client a payé (espèces ou carte).");
+      }
+      const { error: erreurPaiement } = await supabase
+        .from("commandes")
+        .update({ paiement_statut: "paye", mode_paiement: modePaiement })
+        .eq("id", commandeId)
+        .neq("paiement_statut", "paye");
+      if (erreurPaiement) throw new Error(`Impossible d'enregistrer le paiement : ${erreurPaiement.message}`);
+      const { error: erreurLignePaiement } = await supabase
+        .from("paiements")
+        .insert({ commande_id: commandeId, montant: Number(commande.montant), mode: modePaiement });
+      if (erreurLignePaiement) {
+        throw new Error(`Impossible d'enregistrer le paiement : ${erreurLignePaiement.message}`);
+      }
+    }
+    if (commande.alerte_signalee) {
+      await supabase
+        .from("commandes")
+        .update({ alerte_signalee: false, alerte_note: null, alerte_signalee_par: null, alerte_signalee_le: null })
+        .eq("id", commandeId);
+    }
+    await changerStatutCommande({ commandeId, statut: "livre", profilId, roleMetier: "comptoir" });
+    return;
   }
   // Paiement partiel déjà livré : le comptoir prend connaissance, l'alerte est classée (la note reste sur la commande).
   if (action === "classer") {

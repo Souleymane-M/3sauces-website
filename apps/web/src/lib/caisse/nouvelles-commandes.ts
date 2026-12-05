@@ -489,3 +489,28 @@ export async function demanderReimpressionTicket(commandeId: string): Promise<vo
     throw new Error(`Impossible de redemander l'impression : ${error.message}`);
   }
 }
+
+/**
+ * Réimpression au choix depuis la cuisine (demande du patron, 2026-12-05) : « les deux » (comme avant), le ticket client seul
+ * (il porte le QR code du livreur), ou le bon de cuisine seul. Même mécanisme que les autres demandes : la commande rentre dans la
+ * file de l'imprimante réseau. Refusée au-delà de 48 h (l'imprimante ne reprend pas les commandes plus anciennes) avec un message clair.
+ */
+export type ChoixReimpression = "les_deux" | "client" | "cuisine";
+
+export async function demanderReimpressionChoisie(commandeId: string, choix: ChoixReimpression): Promise<void> {
+  await verifierCommandeReimprimable(commandeId);
+  const supabase = createServiceSupabaseClient();
+  const mise =
+    choix === "client"
+      ? { imprimer_ticket_client: true, ticket_client_seul: true }
+      : choix === "cuisine"
+        ? { imprimer_ticket_client: false, ticket_client_seul: false }
+        : { imprimer_ticket_client: true, ticket_client_seul: false };
+  const { error } = await supabase
+    .from("commandes")
+    .update({ ...mise, ticket_imprime_le: null, ticket_remis_le: null })
+    .eq("id", commandeId);
+  if (error) {
+    throw new Error(`Impossible de redemander l'impression : ${error.message}`);
+  }
+}
