@@ -95,6 +95,7 @@ export async function construireCommandesPourImpression(
 
   return commandes.map((c) => {
     const solde = c.client_telephone ? soldeParTelephone.get(c.client_telephone) : undefined;
+    const ticketClientObligatoire = c.canal !== "livraison" && contientPlusieursPlats((c.contenu as LigneCommande[]) ?? []);
     return {
       id: c.id,
       numero: c.numero,
@@ -124,7 +125,7 @@ export async function construireCommandesPourImpression(
       messageDuMoment,
       origineCaisse: c.commande_par !== null,
       tamponsUtilises: c.tampons_utilises ?? 0,
-      imprimerTicketClient: c.imprimer_ticket_client,
+      imprimerTicketClient: c.imprimer_ticket_client || ticketClientObligatoire,
       ticketClientSeul: c.ticket_client_seul,
       factureA: c.facture_a_imprimer ?? null,
       compteNonActive: !!c.client_telephone && (etatActivationParTelephone.get(c.client_telephone) ?? "active") !== "active",
@@ -134,11 +135,23 @@ export async function construireCommandesPourImpression(
         c.canal !== "livraison" &&
         c.paiement_statut === "paye" &&
         !c.imprimer_ticket_client &&
+        !ticketClientObligatoire &&
         !c.ticket_client_seul &&
         !!c.client_telephone &&
         (etatActivationParTelephone.get(c.client_telephone) ?? "active") !== "active",
     };
   });
+}
+
+/**
+ * Commande « groupée » : au moins 2 plats (hors boissons et accompagnements). Son ticket client sort toujours (demande du patron,
+ * 2026-12-05) : la caissière y voit le détail de ce qu'il faut remettre.
+ */
+export function contientPlusieursPlats(lignes: LigneCommande[]): boolean {
+  const plats = lignes
+    .filter((l) => l.categorie !== "boisson" && l.categorie !== "accompagnement")
+    .reduce((t, l) => t + (Number(l.quantite) || 0), 0);
+  return plats >= 2;
 }
 
 function versMinutesDepuisMinuit(hhmmss: string): number {

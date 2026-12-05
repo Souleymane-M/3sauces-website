@@ -928,6 +928,15 @@ function construireContenuBonCuisine(commande: CommandePourImpression): string {
 
   imprimerArticlesCuisine(b, commande);
 
+  // Sur place / à emporter : QR de remise (demande du patron, 2026-12-05). La caissière le scanne : la commande s'affiche avec ce que
+  // le client doit payer, et un geste suffit pour la remettre. Le code est l'identifiant de la commande (jamais devinable).
+  if (commande.canal !== "livraison") {
+    separateur(b);
+    b.ligne("REMISE : scanner ce QR", { align: "center", gras: true, taille: 1 });
+    b.brut(styleTexte({ align: "center" }));
+    b.brut(`<symbol type="qrcode_model_2" level="level_m" width="4">${echapperXml(`${URL_SITE}/retrait/${commande.id}`)}</symbol>`);
+  }
+
   b.brut(`<feed line="2"/><cut type="feed"/>`);
   return b.xml();
 }
