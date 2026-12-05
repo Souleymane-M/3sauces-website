@@ -59,7 +59,8 @@ export async function obtenirCodesParrainage(telephones: (string | null)[]): Pro
 }
 
 /**
- * Clients déjà venus : ceux qui ont au moins une commande (non annulée) plus ancienne que la commande en cours. Règle du patron
+ * Clients déjà venus : ceux qui ont au moins une commande RÉELLE (payée, livrée ou remise ; ni annulée, ni paiement en ligne jamais abouti)
+ * plus ancienne que la commande en cours — une commande abandonnée ne fait pas d'un nouveau client un « ancien ». Règle du patron
  * (2026-11-30) : le message de parrainage n'est donné qu'à ces clients, jamais à un nouveau client le jour de sa première commande.
  * Renvoie les numéros (9 derniers chiffres) concernés.
  */
@@ -69,7 +70,7 @@ export async function clientsDejaVenus(items: { telephone: string | null; creeLe
   if (valides.length === 0) return resultat;
   const supabase = createServiceSupabaseClient();
   const variantes = [...new Set(valides.flatMap((i) => variantesTelephone(i.telephone)))];
-  const { data, error } = await supabase.from("commandes").select("client_telephone, created_at").in("client_telephone", variantes).neq("statut", "annulee");
+  const { data, error } = await supabase.from("commandes").select("client_telephone, created_at").in("client_telephone", variantes).neq("statut", "annulee").or("paiement_statut.eq.paye,statut.in.(livre,remis_au_client)");
   if (error) return resultat;
   const premiere = new Map<string, string>();
   for (const c of data ?? []) {

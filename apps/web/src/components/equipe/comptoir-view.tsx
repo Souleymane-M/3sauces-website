@@ -500,9 +500,9 @@ export function ComptoirView({ profilId, nom, seuilAlerteMin }: { profilId: stri
                     Remise
                   </button>
                 )}
-                {c.statut === "pret" && c.canal !== "livraison" && c.origineCaisse && c.telephone && (
+                {c.statut === "pret" && c.canal !== "livraison" && c.telephone && (
                   <a
-                    href={lienWhatsappPrerempli(c.telephone, construireMessagePrete(c.nom, c.numero, c.codeParrainage))}
+                    href={lienWhatsappPrerempli(c.telephone, construireMessagePrete(c.nom, c.numero, c.codeParrainage, undefined, !c.origineCaisse))}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => setWhatsappPreteOuverts((precedent) => new Set(precedent).add(c.id))}

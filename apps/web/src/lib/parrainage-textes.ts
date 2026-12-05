@@ -19,5 +19,5 @@ export function messageInvitationAmi(code: string): string {
 
 /** Bloc de parrainage ajouté aux messages WhatsApp de l'équipe (livreur au départ, caissière à l'étape « prête »). */
 export function blocParrainageWhatsapp(code: string): string {
-  return `🤝 PARRAINE UN(E) AMI(E) : VOUS GAGNEZ TOUS LES DEUX !\n🎁 Ton ami(e) : points de fidélité DOUBLÉS sur sa 1ʳᵉ commande\n🎁 Toi : 1 point de fidélité pour chaque ami(e) qui commande\n(10 points de fidélité = 10 € offerts)\n👉 Invite quelqu'un en 1 clic : ${lienPageInvitation(code)}`;
+  return `🤝 Invite un(e) ami(e) : ses points de fidélité sont DOUBLÉS sur sa 1ʳᵉ commande, et tu gagnes 1 point de fidélité 🎁\n👉 ${lienPageInvitation(code)}`;
 }

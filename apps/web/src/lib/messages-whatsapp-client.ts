@@ -5,12 +5,12 @@ import { blocParrainageWhatsapp } from "@/lib/parrainage-textes";
 
 /**
  * Messages WhatsApp envoyés (à la main, un clic) par l'équipe au moment de remettre une commande.
- * Règles (patron, 2026-11-29) :
+ * Règles (patron, 2026-11-29, révisées le 2026-12-05) :
  *  - Livraison : le LIVREUR l'envoie à son départ, jamais à l'étape « prête ».
- *  - Sur place / à emporter : la CAISSIÈRE l'envoie à l'étape « prête », seulement si la commande a été passée HORS site.
- *  - Commande passée HORS site : on invite à commander sur le site la prochaine fois (promo du moment + points de fidélité).
- *  - Commande passée SUR le site (livraison) : astuce « commande vers 9 h » si moins de 1 h 30 séparent la commande de la livraison.
- *  - Commande du site sur place / à emporter : aucun message.
+ *  - Sur place / à emporter : la CAISSIÈRE l'envoie à l'étape « prête », pour TOUTES les commandes (avant : hors site seulement).
+ *  - Commande passée HORS site (caisse, téléphone) : UNE SEULE invitation à commander sur le site, JAMAIS de parrainage.
+ *  - Commande passée SUR le site : le parrainage seulement (ni invitation ni astuce), et seulement pour un client déjà venu.
+ *  - Messages les plus courts possible, un seul lien : le client veut manger, pas lire.
  */
 
 /** Écart (en minutes) en dessous duquel on suggère de commander plus tôt (commande du site, livraison). */
@@ -44,7 +44,7 @@ function salutation(nomComplet: string): string {
 
 /** Invitation faite à la livraison hors site (le livreur est déjà en route). */
 export function invitationLivraisonHorsSite(jour?: string): string {
-  return `La prochaine fois, commande directement sur 3sauces.fr ${avantagesSite(jour)}\n👉 https://3sauces.fr/?src=whatsapp-livraison`;
+  return `La prochaine fois, commande sur 3sauces.fr ${avantagesSite(jour)}\n👉 https://3sauces.fr/?src=whatsapp-livraison`;
 }
 
 /** Astuce faite à la livraison d'une commande du site passée tard. */
@@ -65,10 +65,14 @@ function formaterNumero(numero: number): string {
   return `#${String(numero).padStart(4, "0")}`;
 }
 
-/** Message « commande prête » (sur place / à emporter, commande hors site) envoyé par la caissière. */
-export function construireMessagePrete(nomComplet: string, numero: number, codeParrainage?: string | null, jour?: string): string {
-  const base = `${salutation(nomComplet)}, c'est 3 Sauces : ta commande ${formaterNumero(numero)} est prête ✅\n🚀 La prochaine fois, évite la queue : commande sur 3sauces.fr, ton plat est prêt à ton arrivée. ${avantagesSite(jour)}\n👉 https://3sauces.fr/?src=whatsapp-prete`;
-  return avecParrainage(base, codeParrainage);
+/**
+ * Message « commande prête » (sur place / à emporter) envoyé par la caissière.
+ * Commande du site : remerciement + parrainage (si le client est déjà venu). Commande hors site : une seule invitation, sans parrainage.
+ */
+export function construireMessagePrete(nomComplet: string, numero: number, codeParrainage?: string | null, jour?: string, depuisSite = false): string {
+  const debut = `${salutation(nomComplet)}, c'est 3 Sauces : ta commande ${formaterNumero(numero)} est prête ✅`;
+  if (depuisSite) return avecParrainage(`${debut} Merci d'avoir commandé sur 3sauces.fr 🙏 À très vite !`, codeParrainage);
+  return `${debut} On t'attend !\nPetit conseil d'ami : sur 3sauces.fr, tu peux commander à l'avance, et ton plat est prêt à ton arrivée, sans attendre 😉\n${avantagesSite(jour)}\n👉 https://3sauces.fr/?src=whatsapp-prete`;
 }
 
 /** Ajoute le bloc de parrainage (tout client qui a déjà commandé peut parrainer) ; sans code connu, le message reste inchangé. */
