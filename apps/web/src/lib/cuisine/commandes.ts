@@ -726,8 +726,9 @@ export async function resoudreLivraisonSignalee(
     if (erreurClasse) throw new Error(`Impossible de classer l'alerte : ${erreurClasse.message}`);
     return;
   }
-  if (commande.statut !== "pris_par_livreur" || !commande.alerte_signalee) {
-    throw new Error("Cette commande n'est pas signalée comme non livrée.");
+  // Annuler une livraison en cours reste possible même sans signalement (livraison jamais clôturée, client injoignable...).
+  if (commande.statut !== "pris_par_livreur" || (action === "remettre" && !commande.alerte_signalee)) {
+    throw new Error(action === "annuler" ? "Cette commande n'est pas en cours de livraison." : "Cette commande n'est pas signalée comme non livrée.");
   }
 
   if (action === "remettre") {

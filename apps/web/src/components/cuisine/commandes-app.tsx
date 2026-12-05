@@ -541,7 +541,7 @@ function BoutonLivreeCuisine({
 
 interface CarteLivraisonEnCoursProps {
   livraison: LivraisonEnCours;
-  resoudreLivraison: (commandeId: string, action: "remettre" | "annuler" | "classer" | "livree", modePaiement?: "especes" | "cb") => void;
+  resoudreLivraison: (commandeId: string, action: "remettre" | "annuler" | "classer" | "livree", modePaiement?: "especes" | "cb", motif?: string) => void;
 }
 
 function CarteLivraisonEnCours({ livraison, resoudreLivraison }: CarteLivraisonEnCoursProps) {
@@ -638,6 +638,25 @@ function CarteLivraisonEnCours({ livraison, resoudreLivraison }: CarteLivraisonE
       )}
 
       {!livraison.paiementPartiel && <BoutonLivreeCuisine livraison={livraison} resoudreLivraison={resoudreLivraison} />}
+      {!livraison.paiementPartiel && !livraison.alerteSignalee && (
+        <button
+          type="button"
+          onClick={() => {
+            const motif = window.prompt(
+              `Pourquoi annuler la commande #${livraison.numero} ? (obligatoire)${livraison.dejaPayee ? "\nElle est déjà payée : le remboursement reste à faire à la main." : ""}`
+            );
+            if (motif === null) return;
+            if (motif.trim().length < 3) {
+              window.alert("Le motif de l'annulation est obligatoire.");
+              return;
+            }
+            resoudreLivraison(livraison.id, "annuler", undefined, motif.trim());
+          }}
+          className="mt-2 w-full rounded border border-red-600 py-2 text-sm font-semibold text-red-600"
+        >
+          Annuler la commande
+        </button>
+      )}
       <BoutonReimpression commandeId={livraison.id} />
     </div>
   );
@@ -845,12 +864,12 @@ export function CommandesApp({ commandesInitiales, aVenirInitial, enLivraisonIni
     demanderChangement(commandeId, "annulee", undefined, motif);
   }
 
-  async function appliquerResolutionLivraison(commandeId: string, action: "remettre" | "annuler" | "classer" | "livree", profilId: string, modePaiement?: "especes" | "cb") {
+  async function appliquerResolutionLivraison(commandeId: string, action: "remettre" | "annuler" | "classer" | "livree", profilId: string, modePaiement?: "especes" | "cb", motif?: string) {
     setErreur(null);
     const reponse = await fetch("/api/cuisine/livraison-echec", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ commandeId, action, profilId, modePaiement }),
+      body: JSON.stringify({ commandeId, action, profilId, modePaiement, motif }),
     });
     if (!reponse.ok) {
       const data = await reponse.json().catch(() => ({}));
@@ -860,10 +879,10 @@ export function CommandesApp({ commandesInitiales, aVenirInitial, enLivraisonIni
     await rafraichir();
   }
 
-  function resoudreLivraison(commandeId: string, action: "remettre" | "annuler" | "classer" | "livree", modePaiement?: "especes" | "cb") {
-    if (action === "annuler" && !window.confirm("Confirmer l'annulation de cette commande ?")) return;
+  function resoudreLivraison(commandeId: string, action: "remettre" | "annuler" | "classer" | "livree", modePaiement?: "especes" | "cb", motif?: string) {
+    if (action === "annuler" && !motif && !window.confirm("Confirmer l'annulation de cette commande ?")) return;
     const executer = (identite: EmployeActif) => {
-      appliquerResolutionLivraison(commandeId, action, identite.profilId, modePaiement);
+      appliquerResolutionLivraison(commandeId, action, identite.profilId, modePaiement, motif);
     };
     if (employeActif) {
       executer(employeActif);

@@ -287,6 +287,13 @@ const DELAI_RECONFIRMATION_MS = 2 * 60 * 1000;
 const DELAI_RATTRAPAGE_IMPRESSION_MS = 48 * 60 * 60 * 1000;
 
 /**
+ * Marqueur d'une réimpression DEMANDÉE par l'équipe (`ticket_remis_le` à cette date de 1970 au lieu de null). Le rattrapage de 48 h
+ * existe pour ne jamais ressortir d'un coup les vieilles commandes jamais imprimées (120 au 05/12/2026) ; une demande explicite,
+ * elle, sort quel que soit l'âge de la commande (demande du patron, 2026-12-05). Une fois remise à l'imprimante, la date redevient normale.
+ */
+const MARQUE_REIMPRESSION_DEMANDEE = "1970-01-01T00:00:00.000Z";
+
+/**
  * Toutes les commandes publiques payées, pas encore imprimées, dont
  * l'heure souhaitée est déjà arrivée (jamais une commande à l'avance avant
  * son jour), **y compris les ventes prises directement au comptoir**
@@ -319,7 +326,7 @@ export async function listerCommandesDuJourAImprimer(): Promise<CommandePourImpr
     .or(`ticket_remis_le.is.null,ticket_remis_le.lt.${limiteReconfirmation}`)
     .or("mode_paiement.neq.stripe,paiement_statut.eq.paye")
     .lt("heure_souhaitee", fin.toISOString())
-    .gte("created_at", limiteRattrapage)
+    .or(`created_at.gte.${limiteRattrapage},ticket_remis_le.eq.${MARQUE_REIMPRESSION_DEMANDEE}`)
     .order("created_at", { ascending: true })
     .limit(20);
 
@@ -335,14 +342,13 @@ export async function listerCommandesDuJourAImprimer(): Promise<CommandePourImpr
 
 /**
  * Imprime UNIQUEMENT le ticket client (reçu) d'une commande déjà traitée, depuis /patron (demande du patron, 2026-12-02) : même mécanisme
- * que la remise d'une commande sur place / à emporter (`ticket_client_seul`). L'imprimante réseau ne reprend que les commandes de moins de
- * 48 h (`DELAI_RATTRAPAGE_IMPRESSION_MS`) : au-delà, la demande ne sortirait jamais, donc on la refuse avec un message clair.
+ * que la remise d'une commande sur place / à emporter (`ticket_client_seul`). Plus de limite d'âge : la demande porte `MARQUE_REIMPRESSION_DEMANDEE`.
  */
 async function verifierCommandeReimprimable(commandeId: string): Promise<void> {
   const supabase = createServiceSupabaseClient();
   const { data: commande, error: erreurLecture } = await supabase
     .from("commandes")
-    .select("id, statut, created_at, mode_paiement, paiement_statut")
+    .select("id, statut, mode_paiement, paiement_statut")
     .eq("id", commandeId)
     .maybeSingle();
   if (erreurLecture || !commande) {
@@ -354,9 +360,6 @@ async function verifierCommandeReimprimable(commandeId: string): Promise<void> {
   if (commande.mode_paiement === "stripe" && commande.paiement_statut !== "paye") {
     throw new Error("Le paiement en ligne n'est pas confirmé : le ticket ne peut pas être imprimé.");
   }
-  if (Date.now() - new Date(commande.created_at).getTime() > DELAI_RATTRAPAGE_IMPRESSION_MS) {
-    throw new Error("Commande de plus de 48 heures : l'impression automatique n'est plus possible.");
-  }
 }
 
 export async function demanderTicketClientSeul(commandeId: string): Promise<void> {
@@ -364,7 +367,7 @@ export async function demanderTicketClientSeul(commandeId: string): Promise<void
   const supabase = createServiceSupabaseClient();
   const { error } = await supabase
     .from("commandes")
-    .update({ imprimer_ticket_client: true, ticket_client_seul: true, ticket_imprime_le: null, ticket_remis_le: null })
+    .update({ imprimer_ticket_client: true, ticket_client_seul: true, ticket_imprime_le: null, ticket_remis_le: MARQUE_REIMPRESSION_DEMANDEE })
     .eq("id", commandeId);
   if (error) {
     throw new Error(`Impossible de demander l'impression : ${error.message}`);
@@ -382,7 +385,7 @@ export async function demanderFacture(commandeId: string, nomClient: string): Pr
   const supabase = createServiceSupabaseClient();
   const { error } = await supabase
     .from("commandes")
-    .update({ facture_a_imprimer: nom, imprimer_ticket_client: true, ticket_client_seul: true, ticket_imprime_le: null, ticket_remis_le: null })
+    .update({ facture_a_imprimer: nom, imprimer_ticket_client: true, ticket_client_seul: true, ticket_imprime_le: null, ticket_remis_le: MARQUE_REIMPRESSION_DEMANDEE })
     .eq("id", commandeId);
   if (error) {
     throw new Error(`Impossible de demander la facture : ${error.message}`);
@@ -483,7 +486,7 @@ export async function demanderReimpressionTicket(commandeId: string): Promise<vo
 
   const { error } = await supabase
     .from("commandes")
-    .update({ ticket_imprime_le: null, ticket_remis_le: null, imprimer_ticket_client: true, ticket_client_seul: false })
+    .update({ ticket_imprime_le: null, ticket_remis_le: MARQUE_REIMPRESSION_DEMANDEE, imprimer_ticket_client: true, ticket_client_seul: false })
     .eq("id", commandeId);
   if (error) {
     throw new Error(`Impossible de redemander l'impression : ${error.message}`);
@@ -493,7 +496,7 @@ export async function demanderReimpressionTicket(commandeId: string): Promise<vo
 /**
  * Réimpression au choix depuis la cuisine (demande du patron, 2026-12-05) : « les deux » (comme avant), le ticket client seul
  * (il porte le QR code du livreur), ou le bon de cuisine seul. Même mécanisme que les autres demandes : la commande rentre dans la
- * file de l'imprimante réseau. Refusée au-delà de 48 h (l'imprimante ne reprend pas les commandes plus anciennes) avec un message clair.
+ * file de l'imprimante réseau. Sans limite d'âge (cf. `MARQUE_REIMPRESSION_DEMANDEE`).
  */
 export type ChoixReimpression = "les_deux" | "client" | "cuisine";
 
@@ -508,7 +511,7 @@ export async function demanderReimpressionChoisie(commandeId: string, choix: Cho
         : { imprimer_ticket_client: true, ticket_client_seul: false };
   const { error } = await supabase
     .from("commandes")
-    .update({ ...mise, ticket_imprime_le: null, ticket_remis_le: null })
+    .update({ ...mise, ticket_imprime_le: null, ticket_remis_le: MARQUE_REIMPRESSION_DEMANDEE })
     .eq("id", commandeId);
   if (error) {
     throw new Error(`Impossible de redemander l'impression : ${error.message}`);
