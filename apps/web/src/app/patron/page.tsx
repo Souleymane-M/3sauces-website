@@ -8,7 +8,6 @@ import { OptionsApp } from "@/components/patron/options-app";
 import { ImprimantesApp } from "@/components/patron/imprimantes-app";
 import { TerminauxSumupApp } from "@/components/patron/terminaux-sumup-app";
 import { CommandesHistoriqueApp } from "@/components/patron/commandes-historique-app";
-import { AnciennesCommandesApp } from "@/components/patron/anciennes-commandes-app";
 import { EncaissementsLivraisonApp } from "@/components/patron/encaissements-livraison-app";
 import { EncaissementsJourApp } from "@/components/patron/encaissements-jour-app";
 import { StatistiquesJourApp } from "@/components/patron/statistiques-jour-app";
@@ -202,7 +201,6 @@ export default async function PatronPage() {
             label: "Commandes",
             contenu: (
               <>
-                <AnciennesCommandesApp />
                 <GroupeMetriquesApp metriques={metriquesGroupe} />
                 <CommandesHistoriqueApp
                   historiqueInitial={historique}
