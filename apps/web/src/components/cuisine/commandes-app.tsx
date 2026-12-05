@@ -261,9 +261,10 @@ interface CarteCommandeProps {
   commande: CommandeCuisine;
   demanderChangement: (commandeId: string, statut: string, livreurId?: string, motif?: string, remise?: ChoixRemise) => void;
   demanderAnnulation: (commandeId: string) => void;
+  resoudreLivraison: (commandeId: string, action: "livree", modePaiement?: "especes" | "cb") => void;
 }
 
-function CarteCommande({ commande, demanderChangement, demanderAnnulation }: CarteCommandeProps) {
+function CarteCommande({ commande, demanderChangement, demanderAnnulation, resoudreLivraison }: CarteCommandeProps) {
   const [detailOuvert, setDetailOuvert] = useDetailAvecRepliAuto();
   // Remise d'une commande sur place / à emporter : fenêtre « vrai mode de paiement + ticket client ».
   const [remiseOuverte, setRemiseOuverte] = useState(false);
@@ -417,6 +418,7 @@ function CarteCommande({ commande, demanderChangement, demanderAnnulation }: Car
           📦 Prête — en attente qu&apos;un livreur scanne le ticket
         </p>
       )}
+      {enAttenteScanLivreur && <BoutonLivreeCuisine livraison={commande} resoudreLivraison={resoudreLivraison} />}
       {statutSuivant && !enAttenteScanLivreur && (
         <div className="mt-4 space-y-2">
           <button
@@ -489,7 +491,7 @@ function BoutonLivreeCuisine({
   livraison,
   resoudreLivraison,
 }: {
-  livraison: LivraisonEnCours;
+  livraison: { id: string; numero: number; montant: number; dejaPayee: boolean };
   resoudreLivraison: (commandeId: string, action: "livree", modePaiement?: "especes" | "cb") => void;
 }) {
   const [ouvert, setOuvert] = useState(false);
@@ -976,6 +978,7 @@ export function CommandesApp({ commandesInitiales, aVenirInitial, enLivraisonIni
               commande={commande}
               demanderChangement={demanderChangement}
               demanderAnnulation={demanderAnnulation}
+              resoudreLivraison={resoudreLivraison}
             />
           ))}
         </Colonne>
@@ -986,6 +989,7 @@ export function CommandesApp({ commandesInitiales, aVenirInitial, enLivraisonIni
               commande={commande}
               demanderChangement={demanderChangement}
               demanderAnnulation={demanderAnnulation}
+              resoudreLivraison={resoudreLivraison}
             />
           ))}
         </Colonne>
@@ -996,6 +1000,7 @@ export function CommandesApp({ commandesInitiales, aVenirInitial, enLivraisonIni
               commande={commande}
               demanderChangement={demanderChangement}
               demanderAnnulation={demanderAnnulation}
+              resoudreLivraison={resoudreLivraison}
             />
           ))}
         </Colonne>

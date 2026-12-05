@@ -688,7 +688,8 @@ export async function resoudreLivraisonSignalee(
   // Livraison faite malgré tout (signalée « impossible », ou jamais clôturée par le livreur) : l'équipe la valide depuis la cuisine.
   // Même enchaînement que la déclaration du livreur : paiement enregistré, puis passage à « livrée ».
   if (action === "livree") {
-    if (commande.canal !== "livraison" || commande.statut !== "pris_par_livreur") {
+    // « Prête » acceptée aussi : livraison faite sans passer par le QR code du ticket (équipe à distance, ticket perdu...).
+    if (commande.canal !== "livraison" || (commande.statut !== "pris_par_livreur" && commande.statut !== "pret")) {
       throw new Error("Cette commande n'est pas en cours de livraison.");
     }
     if (commande.paiement_statut !== "paye") {
@@ -713,6 +714,19 @@ export async function resoudreLivraisonSignalee(
         .from("commandes")
         .update({ alerte_signalee: false, alerte_note: null, alerte_signalee_par: null, alerte_signalee_le: null })
         .eq("id", commandeId);
+    }
+    if (commande.statut === "pret") {
+      // Aucun livreur n'a scanné le ticket : on saute l'étape « pris par le livreur » (la transition normale l'exige).
+      const maintenant = new Date().toISOString();
+      const { error: erreurLivree } = await supabase
+        .from("commandes")
+        .update({ statut: "livre", statut_change_le: maintenant })
+        .eq("id", commandeId)
+        .eq("statut", "pret");
+      if (erreurLivree) throw new Error(`Impossible de valider la livraison : ${erreurLivree.message}`);
+      await supabase.from("livraisons").update({ statut: "livre", heure_livraison_effective: maintenant }).eq("commande_id", commandeId);
+      await supabase.from("commandes_evenements").insert({ commande_id: commandeId, statut: "livre", profil_id: profilId, role_metier: "comptoir" });
+      return;
     }
     await changerStatutCommande({ commandeId, statut: "livre", profilId, roleMetier: "comptoir" });
     return;

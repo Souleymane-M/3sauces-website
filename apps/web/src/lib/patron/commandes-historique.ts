@@ -32,13 +32,16 @@ export async function listerHistoriqueCommandes(filtre: FiltreHistorique = {}): 
       "id, numero, canal, statut, nom_livraison, adresse_livraison, client_telephone, heure_souhaitee, created_at, palier_groupe, contenu, montant, mode_paiement, paiement_statut, motif_annulation, commentaire_livreur"
     )
     .order("created_at", { ascending: false });
+  // Un paiement en ligne jamais abouti (client parti sans payer) n'est pas une vraie commande : il n'apparaît pas dans les listes
+  // (seule une recherche par numéro le retrouve).
+  const paiementAbouti = "mode_paiement.neq.stripe,paiement_statut.eq.paye";
   if (filtre.numero !== undefined) {
     requete = requete.eq("numero", filtre.numero).limit(5);
   } else if (filtre.jour) {
     const { debut, fin } = plageJourMayotteUtc(filtre.jour);
-    requete = requete.gte("created_at", debut.toISOString()).lt("created_at", fin.toISOString()).limit(LIMITE_COMMANDES_JOUR);
+    requete = requete.or(paiementAbouti).gte("created_at", debut.toISOString()).lt("created_at", fin.toISOString()).limit(LIMITE_COMMANDES_JOUR);
   } else {
-    requete = requete.limit(LIMITE_COMMANDES);
+    requete = requete.or(paiementAbouti).limit(LIMITE_COMMANDES);
   }
   const { data: commandes, error: erreurCommandes } = await requete;
 
