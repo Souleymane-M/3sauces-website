@@ -5,8 +5,8 @@ import { piecesParPaquet, nomSansMultiplicateur } from "@/lib/pieces-produit";
 import { regrouperLignesParCategorie } from "@/lib/caisse/regroupement-lignes";
 import { libellePayeeTicket } from "@/lib/libelle-paiement";
 import type { LigneCommande } from "@/lib/caisse/types";
-import { formaterTelephoneAffichage } from "@/lib/telephone";
-import { MONTANT_RECOMPENSE, NB_TAMPONS_RECOMPENSE } from "@/lib/fidelite/regles";
+import { formaterTelephoneAffichage, formaterTelephonePourAppel } from "@/lib/telephone";
+import { MONTANT_RECOMPENSE } from "@/lib/fidelite/regles";
 import { LIBELLE_FIN_OFFRE_CANETTE, offreCanetteActive } from "@/lib/commande-publique/offre-canette";
 /**
  * Construction du XML ePOS-Print d'Epson pour les deux tickets (reçu
@@ -151,6 +151,27 @@ function formaterNumeroTicket(numero: number): string {
  */
 function nomOuNumeroAffiche(commande: CommandePourImpression): string {
   return commande.nom.trim() || `Commande ${formaterNumeroTicket(commande.numero)}`;
+}
+
+/**
+ * Ticket client : seulement les initiales du client (« N. B. »), jamais son nom — le ticket reste agrafé au sac et peut être lu par n'importe qui
+ * (demande du patron, 2026-12-05). Le bon de cuisine, lui, garde le nom complet : il reste dans la boutique.
+ */
+function nomAbregeAffiche(commande: CommandePourImpression): string {
+  const initiales = commande.nom
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((mot) => `${mot.charAt(0).toLocaleUpperCase("fr-FR")}.`)
+    .join(" ");
+  return initiales || `Commande ${formaterNumeroTicket(commande.numero)}`;
+}
+
+/** Téléphone partiel pour le ticket client : 4 premiers et 2 derniers chiffres (« 0639....76 »), jamais le numéro complet. */
+function telephonePartielAffiche(telephone: string): string {
+  const chiffres = formaterTelephonePourAppel(telephone).replace(/\D/g, "");
+  if (chiffres.length < 8) return "";
+  return `${chiffres.slice(0, 4)}....${chiffres.slice(-2)}`;
 }
 
 const MENTION_LEGALE = "SIRET 532 276 581 00040 - TVA non applicable, art. 293 B du CGI";
@@ -509,7 +530,7 @@ function imprimerBlocClient(b: ConstructeurTicket, commande: CommandePourImpress
   b.ligne(BORDURE_BLOC_CLIENT, { align: "center", gras: true, taille: 1 });
   b.ligne(libelleCanal(commande.canal).toUpperCase(), { align: "center", gras: true, taille: 2 });
   b.ligne(BORDURE_BLOC_CLIENT, { align: "center", gras: true, taille: 1 });
-  b.ligne(nomOuNumeroAffiche(commande), { align: "left", gras: true, taille: 2 });
+  b.ligne(nomAbregeAffiche(commande), { align: "left", gras: true, taille: 2 });
   if (commande.heureSouhaitee) {
     b.brut(`<feed line="1"/>`);
     b.ligne(libelleDateHeureCourte(commande.heureSouhaitee, commande.adresse), { align: "left", gras: true, taille: 2 });
@@ -518,29 +539,15 @@ function imprimerBlocClient(b: ConstructeurTicket, commande: CommandePourImpress
     b.brut(`<feed line="1"/>`);
     b.ligne(commande.adresse, { align: "left", gras: true, taille: 2 });
   }
-  if (commande.clientTelephone) {
+  const telephonePartiel = commande.clientTelephone ? telephonePartielAffiche(commande.clientTelephone) : "";
+  if (telephonePartiel) {
     b.brut(`<feed line="1"/>`);
-    b.ligne(formaterTelephoneAffichage(commande.clientTelephone), { align: "left", gras: true, taille: 2 });
+    b.ligne(telephonePartiel, { align: "left", gras: true, taille: 2 });
   }
   b.brut(`<feed line="1"/>`);
   const libelleMontant = commande.dejaPayee ? "DÉJÀ PAYÉ" : "À PAYER";
   b.ligne(`${libelleMontant} : ${commande.montant.toFixed(2)} €`, { align: "left", gras: true, taille: 2 });
   b.ligne(BORDURE_BLOC_CLIENT, { align: "center", gras: true, taille: 1 });
-}
-
-function imprimerBlocFidelite(b: ConstructeurTicket, commande: CommandePourImpression): void {
-  if (!commande.clientTelephone || commande.tamponsAffiches === null) return;
-  if (commande.tamponsUtilises > 0) {
-    const remise = commande.tamponsUtilises * MONTANT_RECOMPENSE;
-    b.ligne(`${remise.toFixed(2)} € de points de fidélité utilisés`, { align: "center", gras: true, taille: 1 });
-  }
-  // `tamponsAffiches` exclut déjà tout tampon réservé par cette commande (cf. `compterTamponsDisponibles`,
-  // `reserver_tampons_fidelite`) — ne jamais soustraire une seconde fois ici, ce serait compter la remise deux fois.
-  const tampon = commande.tamponsAffiches > 1 ? "points" : "point";
-  b.ligne(`${commande.tamponsAffiches} ${tampon} de fidélité`, { align: "center", gras: true, taille: 1 });
-  if (commande.recompenseDisponible && commande.tamponsUtilises === 0) {
-    b.ligne("RÉCOMPENSE DISPONIBLE — 10 € offerts", { align: "center", gras: true, taille: 1 });
-  }
 }
 
 /**
@@ -581,34 +588,18 @@ function imprimerBlocActivation(b: ConstructeurTicket, livraison: boolean, email
  */
 function determinerMessageFidelite(commande: CommandePourImpression): string | null {
   if (!commande.clientTelephone) return null;
-  const prenom = commande.prenom?.trim();
-  const salutation = prenom ? `Merci ${prenom}` : "Merci";
+  // Jamais de prénom ni de points sur le ticket (demande du patron, 2026-12-05) : le client les retrouve en scannant le QR.
+  const salutation = "Merci";
 
   if (commande.canal === "livraison") {
     if (commande.tamponsAffiches === null) return null;
-    if (commande.recompenseDisponible) {
-      return `${salutation} pour ta confiance et ta fidélité. Tu as ${MONTANT_RECOMPENSE} € offerts à utiliser`;
-    }
-    const reste = NB_TAMPONS_RECOMPENSE - commande.tamponsAffiches;
-    return `${salutation} pour ta confiance et ta fidélité. Plus que ${reste} point${reste > 1 ? "s" : ""} de fidélité pour bénéficier de ${MONTANT_RECOMPENSE} € offerts`;
+    return `${salutation} pour ta confiance et ta fidélité. Retrouve tes points de fidélité : scanne le QR`;
   }
 
   // Commande passée sur le site (sur place / à emporter) : un simple remerciement.
-  if (!commande.origineCaisse) {
-    if (commande.tamponsAffiches === null) return `${salutation} d'avoir commandé sur 3sauces.fr ! À bientôt !`;
-    const n = commande.tamponsAffiches;
-    return `${salutation} d'avoir commandé sur 3sauces.fr ! Tu as ${n} point${n > 1 ? "s" : ""} de fidélité. À bientôt !`;
-  }
+  if (!commande.origineCaisse) return `${salutation} d'avoir commandé sur 3sauces.fr ! À bientôt !`;
 
   // Commande saisie en caisse : on explique, concrètement, ce que le client gagne à commander sur le site.
-  const euros = (m: number) => `${m.toFixed(2).replace(".", ",")} €`;
-  if (commande.recompenseDisponible) {
-    return `${prenom ? `${prenom}, tu` : "Tu"} as ${MONTANT_RECOMPENSE} € de récompense ! Scanne le QR : sur 3sauces.fr, un seul clic pour l'utiliser.`;
-  }
-  const reste = commande.resteAvantProchainPoint;
-  if (!commande.clientNouveau && typeof reste === "number" && reste > 0 && reste <= 3) {
-    return `Plus que ${euros(reste)} pour ton prochain point de fidélité${prenom ? `, ${prenom}` : ""}. Commande sur 3sauces.fr : chaque commande est comptée.`;
-  }
   // Opération « affiche au restaurant » : tant que l'offre canette est active, c'est le message principal.
   const aujourdhui = new Intl.DateTimeFormat("fr-CA", { timeZone: "Indian/Mayotte" }).format(new Date());
   if (offreCanetteActive(aujourdhui)) {
@@ -687,7 +678,7 @@ function construireContenuTicketClient(
 
   // Livraison : le nom figure dans le bloc encadré plus bas. Sinon, le numéro est déjà en en-tête : nom seulement s'il existe.
   if (commande.canal !== "livraison" && commande.nom.trim()) {
-    b.ligne(commande.nom.trim(), { align: "left", gras: true, taille: 2 });
+    b.ligne(nomAbregeAffiche(commande), { align: "left", gras: true, taille: 2 });
   }
   separateur(b);
 
@@ -721,7 +712,6 @@ function construireContenuTicketClient(
   } else if (commande.heureSouhaitee) {
     b.ligne(libelleDateHeureCourte(commande.heureSouhaitee, commande.adresse), { align: "left", gras: true, taille: 1 });
   }
-  imprimerBlocFidelite(b, commande);
   // Compte pas encore activé : message d'activation bien visible (encadré, texte inversé) sur TOUS les tickets clients.
   if (commande.compteNonActive && (commande.canal !== "livraison" || commande.qrCode)) {
     imprimerBlocActivation(b, commande.canal === "livraison", commande.emailEnAttente);
