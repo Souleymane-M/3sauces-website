@@ -23,7 +23,7 @@ export default async function ScanLivraisonPage({ params }: { params: Promise<{ 
   // demande pour débloquer l'accès — objectif : récupérer le maximum
   // d'emails au moment le plus naturel, juste après la livraison.
   if (await commandeDuQrCodeEstFinalisee(code)) {
-    redirect(`https://3sauces.fr/fidelite/voir?code=${code}`);
+    redirect("https://3sauces.fr/compte");
   }
 
   const session = await getSession();

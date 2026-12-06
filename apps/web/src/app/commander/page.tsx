@@ -14,6 +14,8 @@ import { messageFermeture } from "@/lib/commande-publique/fermeture";
 import { InscriptionInformation } from "@/components/commande-publique/inscription-information";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
 import { normaliserCodeParrainage, trouverParrain } from "@/lib/parrainage";
+import { getClientConnecte } from "@/lib/compte/get-client";
+import { chargerCommandeARecommander } from "@/lib/compte/recommander";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +26,11 @@ export const metadata: Metadata = {
 };
 
 export default async function CommanderPage({ searchParams }: PageProps<"/commander">) {
-  const { parrain: parrainBrut } = await searchParams;
+  const { parrain: parrainBrut, recommander: recommanderBrut } = await searchParams;
+  // « Recommander la même chose » depuis l'espace client : seulement une commande du client connecté.
+  const idRecommande = Array.isArray(recommanderBrut) ? recommanderBrut[0] : recommanderBrut;
+  const clientConnecte = idRecommande ? await getClientConnecte() : null;
+  const recommande = idRecommande && clientConnecte ? await chargerCommandeARecommander(idRecommande, clientConnecte.telephone).catch(() => null) : null;
   // Lien d'un ami : on retrouve son prénom (jamais le nom ni le numéro) pour le bandeau d'accueil. Code inconnu : on l'ignore.
   const codeParrain = normaliserCodeParrainage(Array.isArray(parrainBrut) ? parrainBrut[0] : parrainBrut);
   const parrainInfo = codeParrain
@@ -94,6 +100,7 @@ export default async function CommanderPage({ searchParams }: PageProps<"/comman
         parfums2l={parfums2l}
         parametres={parametres}
         parrain={parrainInfo}
+        recommande={recommande}
       />
     </main>
   );

@@ -723,7 +723,7 @@ function construireContenuTicketClient(
     if (!commande.compteNonActive) b.ligne("Scanne pour voir tes points de fidélité", { align: "center", gras: true, taille: 1 });
     b.brut(styleTexte({ align: "center" }));
     b.brut(
-      `<symbol type="qrcode_model_2" level="level_m" width="4">${echapperXml(`${URL_SITE}/fidelite/voir?code=${commande.id}&src=${commande.origineCaisse ? "ticket-caisse" : "ticket-site"}`)}</symbol>`
+      `<symbol type="qrcode_model_2" level="level_m" width="4">${echapperXml(`${URL_SITE}/compte?src=${commande.origineCaisse ? "ticket-caisse" : "ticket-site"}`)}</symbol>`
     );
   }
   if (commande.canal === "livraison" && commande.qrCode) {
@@ -837,7 +837,7 @@ function construireContenuTicketActivation(
     b.ligne("Pas reçu ? Scanne le QR code :", { align: "center", gras: false, taille: 1 });
     b.brut(styleTexte({ align: "center" }));
     b.brut(
-      `<symbol type="qrcode_model_2" level="level_m" width="6">${echapperXml(`${URL_SITE}/fidelite/voir?code=${commande.id}&src=${commande.origineCaisse ? "ticket-caisse" : "ticket-site"}`)}</symbol>`
+      `<symbol type="qrcode_model_2" level="level_m" width="6">${echapperXml(`${URL_SITE}/compte?src=${commande.origineCaisse ? "ticket-caisse" : "ticket-site"}`)}</symbol>`
     );
     b.brut(`<feed line="1"/>`);
     b.ligne(CONTACT_RESTAURANT, { align: "center", gras: true, taille: 1 });
@@ -862,7 +862,7 @@ function construireContenuTicketActivation(
   b.brut(`<feed line="1"/>`);
   b.brut(styleTexte({ align: "center" }));
   b.brut(
-    `<symbol type="qrcode_model_2" level="level_m" width="6">${echapperXml(`${URL_SITE}/fidelite/voir?code=${commande.id}&src=${commande.origineCaisse ? "ticket-caisse" : "ticket-site"}`)}</symbol>`
+    `<symbol type="qrcode_model_2" level="level_m" width="6">${echapperXml(`${URL_SITE}/compte?src=${commande.origineCaisse ? "ticket-caisse" : "ticket-site"}`)}</symbol>`
   );
   b.brut(`<feed line="1"/>`);
   b.ligne(CONTACT_RESTAURANT, { align: "center", gras: true, taille: 1 });

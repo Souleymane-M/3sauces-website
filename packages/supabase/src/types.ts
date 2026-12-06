@@ -242,6 +242,8 @@ export interface Database {
           email_confirme_le: string | null;
           /** Code du lien de parrainage (3sauces.fr/inviter/CODE), créé à la première utilisation — migration 20261128100000. */
           code_parrainage: string | null;
+          /** Empreinte bcrypt du mot de passe de l'espace client — null = aucun mot de passe défini (migration 20261206100000). */
+          mot_de_passe_hash: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -253,8 +255,31 @@ export interface Database {
           email?: string | null;
           email_confirme_le?: string | null;
           code_parrainage?: string | null;
+          mot_de_passe_hash?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["clients"]["Insert"]>;
+        Relationships: [];
+      };
+
+      liens_compte_client: {
+        Row: {
+          id: string;
+          telephone: string;
+          email: string;
+          jeton_hash: string;
+          expire_le: string;
+          utilise_le: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          telephone: string;
+          email: string;
+          jeton_hash: string;
+          expire_le: string;
+          utilise_le?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["liens_compte_client"]["Insert"]>;
         Relationships: [];
       };
 

@@ -64,6 +64,7 @@ import { piecesParPaquet, nomSansMultiplicateur } from "@/lib/pieces-produit";
 import { SEUIL_MINIMUM_PLAT } from "@/lib/plats";
 import { normaliserTelephone } from "@/lib/telephone";
 import { normaliserEmail } from "@/lib/email";
+import type { LigneRecommandee } from "@/lib/compte/recommander";
 
 interface LignePanierPublique {
   id: string;
@@ -100,6 +101,8 @@ interface CommandeNouvelleAppProps {
   parametres: ParametresLivraisonPublic;
   /** Parrain qui a invité ce visiteur (lien `?parrain=CODE`), déjà vérifié côté serveur ; null = aucun. */
   parrain?: { code: string; prenom: string | null } | null;
+  /** Commande déjà passée par le client connecté, à remettre dans le panier (espace client : « Recommander la même chose »). */
+  recommande?: { numero: number; lignes: LigneRecommandee[] } | null;
 }
 
 type Onglet = "plats" | "tacos" | "barquettes" | "grillades";
@@ -191,6 +194,7 @@ export function CommandeNouvelleApp({
   parfums2l,
   parametres,
   parrain: parrainUrl,
+  recommande,
 }: CommandeNouvelleAppProps) {
   const router = useRouter();
 
@@ -297,6 +301,57 @@ export function CommandeNouvelleApp({
       setPretPourPersistance(true);
     });
   }, []);
+
+  // Re-commande depuis l'espace client : l'ancienne commande remplace le panier, avec la carte, les prix et les stocks d'aujourd'hui.
+  const [avisRecommande, setAvisRecommande] = useState<string | null>(null);
+  const recommandeAppliquee = useRef(false);
+  useEffect(() => {
+    if (!pretPourPersistance || !recommande || recommandeAppliquee.current) return;
+    recommandeAppliquee.current = true;
+    queueMicrotask(() => {
+    const lignes: LignePanierPublique[] = [];
+    const retirees: string[] = [];
+    for (const l of recommande.lignes) {
+      const produit = produits.find((p) => p.id === l.produitId && p.stockJour !== 0);
+      if (!produit) {
+        retirees.push(nomSansMultiplicateur(l.nom));
+        continue;
+      }
+      lignes.push({
+        id: `${produit.id}-${Date.now()}-${Math.random()}`,
+        produit,
+        quantite: l.quantite,
+        viandes: l.viandes,
+        sauces: l.sauces,
+        saveurs: l.saveurs,
+        boissonIncluse: l.boissonIncluse,
+        sansBoisson: l.sansBoisson,
+        sansSauce: l.sansSauce,
+        saladeOption: l.saladeOption,
+        saladeIncluse: l.saladeIncluse,
+        accompagnementsInclus: l.accompagnementsInclus,
+        viandesSupp: l.viandesSupp,
+        saucesSupp: l.saucesSupp,
+        oignonsFrits: l.oignonsFrits,
+        plat: l.plat,
+      });
+    }
+    const dernierPlat = lignes.reduce((m, l) => Math.max(m, l.plat), 0);
+    setPanier(lignes);
+    setMode(dernierPlat > 0 ? "groupee" : "simple");
+    setNomsPlats(Array.from({ length: dernierPlat + 1 }, () => ""));
+    setPlatActif(0);
+    if (lignes.length > 0) setVue("panier");
+    const prefixe = `Ta commande #${String(recommande.numero).padStart(4, "0")} est dans ton panier, aux prix d'aujourd'hui.`;
+    setAvisRecommande(
+      lignes.length === 0
+        ? `${prefixe} Mais plus aucun de ses articles n'est disponible aujourd'hui.`
+        : retirees.length > 0
+          ? `${prefixe} Plus disponible aujourd'hui, retiré : ${retirees.join(", ")}.`
+          : prefixe
+    );
+    });
+  }, [pretPourPersistance, recommande, produits]);
 
   useEffect(() => {
     if (!pretPourPersistance) return;
@@ -1638,7 +1693,7 @@ export function CommandeNouvelleApp({
           <button type="button" onClick={() => { suivreClic("visuel-offre"); ouvrirMenusDepuisVisuel(); }} aria-label="Commander la formule en vedette" className={`block w-full max-w-[360px] active:scale-[0.99] ${visuelDuJour.carreSeul ? "sm:max-w-[440px]" : "sm:max-w-[880px]"}`}>
             <picture>
               {!visuelDuJour.carreSeul && <source media="(min-width: 640px)" srcSet={visuelDuJour.paysage} />}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              { }
               <img src={visuelDuJour.carre} alt={visuelDuJour.alt} className="h-auto w-full rounded-xl shadow-md" />
             </picture>
           </button>
@@ -1810,6 +1865,9 @@ export function CommandeNouvelleApp({
         </>
       )}
 
+      {avisRecommande && (vue === "menu" || vue === "panier") && (
+        <p className="mx-auto mt-3 max-w-2xl rounded-lg bg-[#2D5A27] px-3 py-2 text-sm font-bold text-white">🔁 {avisRecommande}</p>
+      )}
       {vue === "panier" && (
         <div className="mx-auto max-w-lg space-y-4 p-4">
           <button type="button" onClick={() => aller("menu")} className="text-base font-bold text-gray-900 underline">

@@ -16,7 +16,7 @@ export default async function RetraitPage({ params }: { params: Promise<{ code: 
   // Un client qui scanne le QR après la remise (ou si la commande est annulée) est envoyé sur la page de ses points de fidélité,
   // sans aucune information de commande ni champ de code.
   if (await retraitEstFinalise(code)) {
-    redirect(`https://3sauces.fr/fidelite/voir?code=${code}`);
+    redirect("https://3sauces.fr/compte");
   }
 
   const session = await getSession();
