@@ -104,8 +104,6 @@ export function ScanRetraitApp({ code, commande }: { code: string; commande: Com
         <p className="mt-3 rounded-lg bg-[#2D5A27] px-3 py-3 text-center text-xl font-extrabold text-white">
           ✅ {libellePayee(commande.modePaiement as Parameters<typeof libellePayee>[0])} — NE RIEN ENCAISSER
         </p>
-      ) : commande.paiementEnLigneNonAbouti ? (
-        <p className="mt-3 rounded-lg bg-red-700 px-3 py-3 text-center text-xl font-extrabold text-white">⚠️ PAIEMENT EN LIGNE NON ABOUTI — ne pas remettre</p>
       ) : (
         <p className="mt-3 rounded-lg bg-orange-100 px-3 py-3 text-center text-2xl font-extrabold text-orange-900">À ENCAISSER : {commande.montant.toFixed(2)} €</p>
       )}
@@ -135,8 +133,7 @@ export function ScanRetraitApp({ code, commande }: { code: string; commande: Com
 
       {erreur && <p className="mt-3 rounded border-2 border-red-600 bg-red-50 p-3 text-base font-bold text-red-800">⚠️ {erreur}</p>}
 
-      {!commande.paiementEnLigneNonAbouti && (
-        <>
+      <>
           <button
             type="button"
             disabled={enCours}
@@ -172,8 +169,7 @@ export function ScanRetraitApp({ code, commande }: { code: string; commande: Com
               Seulement marquer « prête » (cuisine)
             </button>
           )}
-        </>
-      )}
+      </>
     </div>
   );
 }

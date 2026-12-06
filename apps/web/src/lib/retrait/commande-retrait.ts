@@ -19,8 +19,6 @@ export interface CommandeRetrait {
   montant: number;
   modePaiement: string | null;
   dejaPayee: boolean;
-  /** Paiement en ligne choisi mais jamais confirmé : à ne pas remettre. */
-  paiementEnLigneNonAbouti: boolean;
   ticketClientImprime: boolean;
 }
 
@@ -33,6 +31,8 @@ export async function lireCommandePourRetrait(code: string): Promise<CommandeRet
     .eq("id", code)
     .maybeSingle();
   if (!c || (c.canal !== "emporter" && c.canal !== "sur_place")) return null;
+  // Un paiement en ligne jamais abouti n'est pas une commande : aucun ticket n'est imprimé pour elle, le scan ne la connaît pas.
+  if (c.mode_paiement === "stripe" && c.paiement_statut !== "paye") return null;
   const lignes = Array.isArray(c.contenu) ? (c.contenu as LigneCommande[]) : [];
   const dejaPayee = c.paiement_statut === "paye";
   return {
@@ -46,7 +46,6 @@ export async function lireCommandePourRetrait(code: string): Promise<CommandeRet
     montant: c.montant,
     modePaiement: c.mode_paiement,
     dejaPayee,
-    paiementEnLigneNonAbouti: c.mode_paiement === "stripe" && !dejaPayee,
     ticketClientImprime: c.imprimer_ticket_client || contientPlusieursPlats(lignes),
   };
 }
@@ -78,7 +77,6 @@ export async function avancerCommandeRetrait(
   if (!commande) throw new Error("Ticket introuvable.");
   if (commande.statut === "annulee") throw new Error("Cette commande est annulée.");
   if (commande.statut === "remis_au_client" || commande.statut === "livre") throw new Error("Cette commande a déjà été remise.");
-  if (commande.paiementEnLigneNonAbouti) throw new Error("Paiement en ligne non confirmé : ne remets pas cette commande.");
 
   const ordre = ["en_attente", "en_preparation", "pret", "remis_au_client"] as const;
   type EtapeRetrait = Exclude<(typeof ordre)[number], "en_attente">;
