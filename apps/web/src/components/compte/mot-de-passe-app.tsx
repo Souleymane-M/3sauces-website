@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ChampMotDePasse } from "./champ-mot-de-passe";
 
 /** Choix du mot de passe depuis le lien reçu par e-mail ; le client est ensuite connecté et envoyé sur son espace. */
 export function MotDePasseCompteApp({ jeton }: { jeton: string }) {
   const routeur = useRouter();
   const [motDePasse, setMotDePasse] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [visible, setVisible] = useState(false);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -32,22 +34,20 @@ export function MotDePasseCompteApp({ jeton }: { jeton: string }) {
     }
   }
 
-  const champ = "w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-black";
   return (
     <div className="rounded-xl bg-white p-6 shadow">
       <h1 className="text-2xl font-extrabold text-black">Choisis ton mot de passe</h1>
       <p className="mt-1 text-sm text-gray-700">6 caractères minimum, comme tu veux. Ton e-mail est confirmé en même temps.</p>
       <div className="mt-5 space-y-3">
-        <input type="password" value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} placeholder="Mot de passe" autoComplete="new-password" aria-label="Mot de passe" className={champ} />
-        <input
-          type="password"
-          value={confirmation}
-          onChange={(e) => setConfirmation(e.target.value)}
+        <ChampMotDePasse valeur={motDePasse} onChange={setMotDePasse} placeholder="Mot de passe" autoComplete="new-password" visible={visible} onBasculer={() => setVisible((v) => !v)} />
+        <ChampMotDePasse
+          valeur={confirmation}
+          onChange={setConfirmation}
           placeholder="Répète le mot de passe"
           autoComplete="new-password"
-          aria-label="Répète le mot de passe"
-          className={champ}
-          onKeyDown={(e) => e.key === "Enter" && valider()}
+          onEntree={valider}
+          visible={visible}
+          onBasculer={() => setVisible((v) => !v)}
         />
       </div>
       {erreur && <p className="mt-3 rounded-lg border-2 border-red-600 bg-red-50 p-2 text-sm font-semibold text-red-800">⚠️ {erreur}</p>}

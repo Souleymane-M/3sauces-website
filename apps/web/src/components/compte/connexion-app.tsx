@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChampMotDePasse } from "./champ-mot-de-passe";
 
 type Mode = "connexion" | "lien";
 
@@ -102,15 +103,12 @@ export function ConnexionCompteApp() {
           className={champ}
         />
         {mode === "connexion" && (
-          <input
-            type="password"
-            value={motDePasse}
-            onChange={(e) => setMotDePasse(e.target.value)}
+          <ChampMotDePasse
+            valeur={motDePasse}
+            onChange={setMotDePasse}
             placeholder="Mot de passe"
             autoComplete="current-password"
-            aria-label="Mot de passe"
-            className={champ}
-            onKeyDown={(e) => e.key === "Enter" && identifiant && motDePasse && seConnecter()}
+            onEntree={() => identifiant && motDePasse && seConnecter()}
           />
         )}
         {mode === "lien" && besoinEmail && (
