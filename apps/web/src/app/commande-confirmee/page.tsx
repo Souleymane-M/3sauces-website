@@ -54,6 +54,7 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
   let rappelCanette: string | null = null;
   let messageInvitation: string | null = null;
   let afficherPlan = false;
+  let validerEspace = false;
   if (commande) {
     const supabase = createServiceSupabaseClient();
     const { data } = await supabase
@@ -108,6 +109,12 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
         );
         messagesPoints = lignes;
       }
+    }
+
+    // Espace client : le lien de validation est dans l'e-mail de confirmation, tant que le client n'a pas de mot de passe.
+    if (data?.client_telephone) {
+      const { data: fiche } = await supabase.from("clients").select("email, mot_de_passe_hash").eq("telephone", data.client_telephone).maybeSingle();
+      validerEspace = !!fiche?.email && !fiche.mot_de_passe_hash;
     }
 
     // Rappel de la canette offerte : seulement si cette commande n'en a pas donné (moins de 10 € payés) et que l'offre est en cours.
@@ -183,6 +190,12 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
               {m}
             </p>
           ))}
+        </div>
+      )}
+      {validerEspace && (
+        <div className="max-w-sm rounded-lg border border-[#8B2020] bg-red-50 p-3 text-sm text-gray-900">
+          <p className="font-extrabold">🔒 Valide ton espace 3 Sauces</p>
+          <p className="mt-1 font-semibold">Pour ta sécurité, clique sur le bouton « Valider mon espace » dans l&apos;e-mail de confirmation que tu viens de recevoir. Ça protège tes points de fidélité.</p>
         </div>
       )}
       {messageParrainage && (

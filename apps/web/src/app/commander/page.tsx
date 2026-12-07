@@ -29,12 +29,28 @@ export default async function CommanderPage({ searchParams }: PageProps<"/comman
   const { parrain: parrainBrut, recommander: recommanderBrut } = await searchParams;
   // « Recommander la même chose » depuis l'espace client : seulement une commande du client connecté.
   const idRecommande = Array.isArray(recommanderBrut) ? recommanderBrut[0] : recommanderBrut;
-  const clientConnecte = idRecommande ? await getClientConnecte() : null;
+  const clientConnecte = await getClientConnecte();
   const recommande = idRecommande && clientConnecte ? await chargerCommandeARecommander(idRecommande, clientConnecte.telephone).catch(() => null) : null;
   // Lien d'un ami : on retrouve son prénom (jamais le nom ni le numéro) pour le bandeau d'accueil. Code inconnu : on l'ignore.
   const codeParrain = normaliserCodeParrainage(Array.isArray(parrainBrut) ? parrainBrut[0] : parrainBrut);
   const parrainInfo = codeParrain
     ? await trouverParrain(createServiceSupabaseClient(), codeParrain).then((p) => (p ? { code: codeParrain, prenom: p.prenom } : null)).catch(() => null)
+    : null;
+
+  // Client connecté à « Mon espace 3 Sauces » : ses coordonnées préremplissent la commande, sur n'importe quel appareil.
+  const profilConnecte = clientConnecte
+    ? await createServiceSupabaseClient()
+        .from("clients")
+        .select("telephone, prenom, nom, email, email_confirme_le")
+        .eq("telephone", clientConnecte.telephone)
+        .maybeSingle()
+        .then(
+          (r) =>
+            r.data
+              ? { telephone: r.data.telephone, prenom: r.data.prenom ?? "", nom: r.data.nom ?? "", email: r.data.email_confirme_le ? (r.data.email ?? "") : "" }
+              : null,
+          () => null
+        )
     : null;
 
   const [produitsCatalogue, viandes, sauces, saveurs, parfums2l, parametres] = await Promise.all([
@@ -50,7 +66,10 @@ export default async function CommanderPage({ searchParams }: PageProps<"/comman
   const produits = produitsCatalogue.map((p) => (p.categorie === "snacking" ? { ...p, autoriseExtras: true } : p));
 
   const enTete = (
-    <div className="flex flex-col items-center gap-2 bg-[#8B2020] py-4">
+    <div className="relative flex flex-col items-center gap-2 bg-[#8B2020] py-4">
+      <a href="/compte" className="absolute right-3 top-3 rounded-lg border border-white/60 px-3 py-1.5 text-xs font-bold text-white">
+        👤 Mon espace 3 Sauces
+      </a>
       <h1>
         <Image
           src="/logo-3sauces.png"
@@ -101,6 +120,7 @@ export default async function CommanderPage({ searchParams }: PageProps<"/comman
         parametres={parametres}
         parrain={parrainInfo}
         recommande={recommande}
+        profilConnecte={profilConnecte}
       />
     </main>
   );

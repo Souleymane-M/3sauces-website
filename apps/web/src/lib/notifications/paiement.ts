@@ -12,6 +12,7 @@ import { compterTamponsDisponibles } from "@/lib/fidelite/tampons";
 import { dateMayotteIso } from "@/lib/commande-publique/creneau";
 import { planAccesPourNouveauxActif } from "@/lib/commande-publique/plan-acces-nouveaux";
 import { estPremiereCommande } from "@/lib/parrainage";
+import { creerLienValidationEspace } from "@/lib/compte/compte";
 import { envoyerEmail } from "./email";
 import { construireEmailClientHtml } from "./template";
 
@@ -126,6 +127,12 @@ export async function notifierCommandeRecue(commandeId: string, payeeEnLigne: bo
           `<p><img src="https://3sauces.fr/plan-acces-3sauces-email.png" alt="Plan d'accès : depuis le rond-point d'Iloni, route vers Chirongui, 3 Sauces est à côté de l'école primaire, après le pont" width="340" style="max-width:100%;height:auto;border-radius:12px;"></p>`
         : "";
       const blocPoints = await construireBlocPoints(commande.client_telephone, Number(commande.montant), Number(commande.taux_points ?? 1), commande.sans_points === true).catch(() => "");
+      // Espace client (demande du patron, 2026-12-07) : pour ta sécurité, valide ton espace. Dans cet e-mail, jamais un e-mail de plus.
+      const lienEspace = await creerLienValidationEspace(commande.client_telephone).catch(() => null);
+      const blocEspace = lienEspace
+        ? `<p style="margin-top:20px;"><strong>🔒 Valide ton espace 3 Sauces</strong><br>Pour ta sécurité, on vérifie que c'est bien toi : ça protège tes points de fidélité. Tu retrouves aussi tes commandes et tu commandes plus vite la prochaine fois.</p>` +
+          `<p><a href="${lienEspace}" style="display:inline-block;background:#8B2020;color:#ffffff;font-weight:bold;text-decoration:none;padding:12px 20px;border-radius:8px;">Valider mon espace</a></p>`
+        : "";
       envois.push(
         envoyerEmail(
           client.email,
@@ -139,6 +146,7 @@ export async function notifierCommandeRecue(commandeId: string, payeeEnLigne: bo
                   ? `<p>Paiement prévu : <strong>${libellePaiement(commande.mode_paiement, commande.canal)}</strong>.</p>`
                   : "") +
               blocPoints +
+              blocEspace +
               `<p>Pour être ${commande.canal === "livraison" ? "livré" : "servi"} à l'heure prévue, commande le plus tôt possible : plus tu commandes tôt, plus on est ponctuels.</p>` +
               `<p>À très vite chez 3 Sauces !</p>` +
               blocPlan,

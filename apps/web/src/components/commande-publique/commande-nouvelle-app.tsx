@@ -103,6 +103,8 @@ interface CommandeNouvelleAppProps {
   parrain?: { code: string; prenom: string | null } | null;
   /** Commande déjà passée par le client connecté, à remettre dans le panier (espace client : « Recommander la même chose »). */
   recommande?: { numero: number; lignes: LigneRecommandee[] } | null;
+  /** Client connecté à son espace : ses coordonnées préremplissent la commande (téléphone, prénom, nom, e-mail confirmé). */
+  profilConnecte?: { telephone: string; prenom: string; nom: string; email: string } | null;
 }
 
 type Onglet = "plats" | "tacos" | "barquettes" | "grillades";
@@ -195,6 +197,7 @@ export function CommandeNouvelleApp({
   parametres,
   parrain: parrainUrl,
   recommande,
+  profilConnecte,
 }: CommandeNouvelleAppProps) {
   const router = useRouter();
 
@@ -302,6 +305,19 @@ export function CommandeNouvelleApp({
     });
   }, []);
 
+  // Client connecté : ses coordonnées d'abord (elles priment sur celles mémorisées dans ce navigateur), sans rien retaper.
+  const profilApplique = useRef(false);
+  useEffect(() => {
+    if (!pretPourPersistance || !profilConnecte || profilApplique.current) return;
+    profilApplique.current = true;
+    queueMicrotask(() => {
+      setTelephone(profilConnecte.telephone);
+      if (profilConnecte.prenom) setPrenom(profilConnecte.prenom);
+      if (profilConnecte.nom) setNom(profilConnecte.nom);
+      if (profilConnecte.email) setEmail(profilConnecte.email);
+    });
+  }, [pretPourPersistance, profilConnecte]);
+
   // Re-commande depuis l'espace client : l'ancienne commande remplace le panier, avec la carte, les prix et les stocks d'aujourd'hui.
   const [avisRecommande, setAvisRecommande] = useState<string | null>(null);
   const recommandeAppliquee = useRef(false);
@@ -342,7 +358,7 @@ export function CommandeNouvelleApp({
     setNomsPlats(Array.from({ length: dernierPlat + 1 }, () => ""));
     setPlatActif(0);
     if (lignes.length > 0) setVue("panier");
-    const prefixe = `Ta commande #${String(recommande.numero).padStart(4, "0")} est dans ton panier, aux prix d'aujourd'hui.`;
+    const prefixe = `Ta commande #${String(recommande.numero).padStart(4, "0")} est dans ton panier, aux prix d'aujourd'hui. Change ce que tu veux avant de valider.`;
     setAvisRecommande(
       lignes.length === 0
         ? `${prefixe} Mais plus aucun de ses articles n'est disponible aujourd'hui.`

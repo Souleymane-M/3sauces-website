@@ -220,3 +220,24 @@ export async function chargerAccueilClient(telephone: string): Promise<AccueilCl
     })),
   };
 }
+
+/**
+ * Lien « Valider mon espace 3 Sauces » glissé dans l'e-mail de confirmation de commande (pas d'e-mail en plus). Seulement pour un
+ * client sans mot de passe et dont l'e-mail est enregistré : le lien part vers CET e-mail, jamais vers une autre adresse. Un lien
+ * précédent encore valable est remplacé. Renvoie l'adresse du lien, ou null s'il n'y a rien à proposer.
+ */
+export async function creerLienValidationEspace(telephone: string): Promise<string | null> {
+  const supabase = createServiceSupabaseClient();
+  const { data: client } = await supabase.from("clients").select("email, mot_de_passe_hash").eq("telephone", telephone).maybeSingle();
+  if (!client?.email || client.mot_de_passe_hash) return null;
+  const jeton = randomBytes(32).toString("base64url");
+  await supabase.from("liens_compte_client").update({ utilise_le: new Date().toISOString() }).eq("telephone", telephone).is("utilise_le", null);
+  const { error } = await supabase.from("liens_compte_client").insert({
+    telephone,
+    email: client.email,
+    jeton_hash: empreinte(jeton),
+    expire_le: new Date(Date.now() + VALIDITE_LIEN_MS).toISOString(),
+  });
+  if (error) return null;
+  return `${URL_SITE}/compte/mot-de-passe?jeton=${jeton}`;
+}
