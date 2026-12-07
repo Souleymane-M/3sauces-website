@@ -31,6 +31,8 @@ interface CarteFideliteProps {
   onOublierIdentite?: () => void;
   /** Affichée à l'intérieur d'un cadre déjà fourni (accueil du site) : ni cadre ni titre propres. */
   integre?: boolean;
+  /** Client connecté à « Mon espace 3 Sauces » : seul lui voit et utilise ses points de fidélité (demande du patron, 2026-12-07). */
+  connecte: boolean;
   onSoldeVerifie: (verifie: boolean, telephone?: string, email?: string, tamponsDisponibles?: number, montantCumule?: number) => void;
   /** Pré-remplit un champ du formulaire plus bas — jamais d'écrasement si le client a déjà saisi quelque chose lui-même. */
   onPrefillIdentite: (infos: {
@@ -65,6 +67,7 @@ export function CarteFidelite({
   onPrefillIdentite,
   onOublierIdentite,
   integre = false,
+  connecte,
 }: CarteFideliteProps) {
   const [etape, setEtape] = useState<Etape>("saisie");
   const [telephoneInterne, setTelephoneSaisi] = useState("");
@@ -80,6 +83,7 @@ export function CarteFidelite({
   // Retrouve le client déjà reconnu sur cet appareil : la vérification automatique ci-dessous affiche alors ses
   // points sans qu'il retape rien. Différé en microtâche (même principe que la restauration du panier).
   useEffect(() => {
+    if (!connecte) return;
     queueMicrotask(() => {
       try {
         const brut = localStorage.getItem(CLE_CLIENT_MEMORISE);
@@ -159,6 +163,7 @@ export function CarteFidelite({
   // le client change l'un des deux champs après une première vérification
   // (ex: correction d'une faute de frappe).
   useEffect(() => {
+    if (!connecte) return;
     const telephone = normaliserTelephone(telephoneSaisi);
     const email = normaliserEmail(emailSaisi);
     if (!telephone || !email) return;
@@ -203,10 +208,25 @@ export function CarteFidelite({
       annule = true;
       clearTimeout(minuteur);
     };
-  }, [telephoneSaisi, emailSaisi, onSoldeVerifie, appliquerSucces]);
+  }, [connecte, telephoneSaisi, emailSaisi, onSoldeVerifie, appliquerSucces]);
 
   const maxUtilisable = Math.min(solde?.nombre ?? 0, Math.floor(montantPanier / MONTANT_RECOMPENSE));
   const nbTamponsEffectif = Math.min(nbTampons, maxUtilisable);
+
+  if (!connecte) {
+    return (
+      <div className={integre ? "" : "rounded-lg border-2 border-[#2D5A27] bg-[#FFF8F0] p-4"}>
+        <p className="text-sm font-semibold text-gray-900">
+          🔒 Pour ta sécurité, tes points de fidélité sont dans <strong>Mon espace 3 Sauces</strong>. Connecte-toi pour les voir et les utiliser : tes coordonnées se
+          remplissent aussi toutes seules.
+        </p>
+        <Link href="/compte" className="mt-2 block rounded-lg bg-[#8B2020] py-2.5 text-center text-sm font-bold text-white">
+          Me connecter à Mon espace 3 Sauces
+        </Link>
+        <p className="mt-2 text-xs text-gray-700">Tu peux aussi commander sans te connecter : tes points de fidélité s&apos;accumulent quand même.</p>
+      </div>
+    );
+  }
 
   return (
     <div className={integre ? "" : "rounded-lg border-2 border-[#2D5A27] bg-[#FFF8F0] p-4"}>

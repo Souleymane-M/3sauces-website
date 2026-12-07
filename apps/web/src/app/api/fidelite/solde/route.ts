@@ -5,6 +5,7 @@ import { resoudreTelephoneClient } from "@/lib/telephone-client";
 import { normaliserEmail } from "@/lib/email";
 import { limiterDebit } from "@/lib/auth/rate-limit";
 import { compterTamponsDisponibles } from "@/lib/fidelite/tampons";
+import { getClientConnecte } from "@/lib/compte/get-client";
 
 /**
  * Solde fidélité par téléphone + email — remplace l'ancienne vérification
@@ -26,12 +27,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Numéro de téléphone ou email invalide." }, { status: 400 });
   }
 
+  // Points, nom et adresse : seulement pour le client connecté à « Mon espace 3 Sauces », jamais sur la seule foi d'un numéro et d'un e-mail
+  // (le numéro figure sur les tickets) — demande du patron, 2026-12-07.
+  const connecte = await getClientConnecte();
+  if (!connecte) {
+    return NextResponse.json({ error: "Connecte-toi à Mon espace 3 Sauces pour voir tes points de fidélité.", raison: "connexion" }, { status: 401 });
+  }
+
   if (limiterDebit(`fidelite-solde:${telephoneSaisi}`, 10, 5 * 60 * 1000)) {
     return NextResponse.json({ error: "Trop de tentatives, réessaie plus tard." }, { status: 429 });
   }
 
   const supabase = createServiceSupabaseClient();
   const telephone = await resoudreTelephoneClient(supabase, telephoneSaisi);
+  if (telephone !== connecte.telephone) {
+    return NextResponse.json({ error: "Connecte-toi à Mon espace 3 Sauces pour voir tes points de fidélité.", raison: "connexion" }, { status: 401 });
+  }
   const { data, error } = await supabase
     .from("clients")
     .select("email, email_confirme_le, montant_cumule, nom, prenom")

@@ -5,6 +5,7 @@ import { normaliserTelephone } from "@/lib/telephone";
 import { resoudreTelephoneClient } from "@/lib/telephone-client";
 import { normaliserEmail } from "@/lib/email";
 import { poserEmailNonConfirme } from "@/lib/fidelite/email-confirme";
+import { getClientConnecte } from "@/lib/compte/get-client";
 import {
   construireHeureSouhaiteeUtc,
   creneauDansPlage,
@@ -819,6 +820,11 @@ export async function POST(request: Request) {
       typeof body.fideliteTelephone === "string" ? normaliserTelephone(body.fideliteTelephone) : null;
     const fideliteTelephoneResolu = fideliteTelephone ? await resoudreTelephoneClient(supabase, fideliteTelephone) : null;
     const fideliteEmail = typeof body.fideliteEmail === "string" ? normaliserEmail(body.fideliteEmail) : null;
+    // Utiliser des points de fidélité : seulement connecté à « Mon espace 3 Sauces », avec le numéro de CETTE commande (demande du patron, 2026-12-07).
+    const connecte = await getClientConnecte();
+    if (!connecte || connecte.telephone !== fideliteTelephoneResolu) {
+      return NextResponse.json({ error: "Connecte-toi à Mon espace 3 Sauces pour utiliser tes points de fidélité." }, { status: 401 });
+    }
     if (!fideliteTelephoneResolu || !fideliteEmail || fideliteTelephoneResolu !== telephone) {
       return NextResponse.json(
         { error: "Revérifie ton solde fidélité pour utiliser tes points de fidélité." },

@@ -185,6 +185,8 @@ export interface CommandeHistoriqueClient {
 
 export interface AccueilClient {
   prenom: string | null;
+  nom: string | null;
+  email: string | null;
   points: number;
   recompenseDisponible: boolean;
   commandes: CommandeHistoriqueClient[];
@@ -192,7 +194,7 @@ export interface AccueilClient {
 
 export async function chargerAccueilClient(telephone: string): Promise<AccueilClient | null> {
   const supabase = createServiceSupabaseClient();
-  const { data: client } = await supabase.from("clients").select("prenom, montant_cumule, email_confirme_le").eq("telephone", telephone).maybeSingle();
+  const { data: client } = await supabase.from("clients").select("prenom, nom, email, montant_cumule, email_confirme_le").eq("telephone", telephone).maybeSingle();
   if (!client || !client.email_confirme_le) return null;
   const solde = await compterTamponsDisponibles(supabase, telephone);
   const { data: commandes } = await supabase
@@ -205,6 +207,8 @@ export async function chargerAccueilClient(telephone: string): Promise<AccueilCl
     .limit(15);
   return {
     prenom: client.prenom,
+    nom: client.nom,
+    email: client.email,
     points: progressionTampons(client.montant_cumule ?? 0, solde.nombre),
     recompenseDisponible: solde.nombre > 0,
     commandes: (commandes ?? []).map((c) => ({
@@ -240,4 +244,82 @@ export async function creerLienValidationEspace(telephone: string): Promise<stri
   });
   if (error) return null;
   return `${URL_SITE}/compte/mot-de-passe?jeton=${jeton}`;
+}
+
+const NETTOIE = (t: string) => t.trim().replace(/\s+/g, " ");
+
+/** Prénom et nom du client (jamais le téléphone : il identifie le compte). */
+export async function modifierIdentite(telephone: string, prenom: string, nom: string): Promise<{ ok: true } | { ok: false; erreur: string }> {
+  const p = NETTOIE(prenom);
+  const n = NETTOIE(nom);
+  if (p.length < 1 || p.length > 60 || n.length > 60) return { ok: false, erreur: "Prénom ou nom invalide." };
+  const { error } = await createServiceSupabaseClient().from("clients").update({ prenom: p, nom: n || null }).eq("telephone", telephone);
+  return error ? { ok: false, erreur: "Impossible d'enregistrer, réessaie." } : { ok: true };
+}
+
+async function motDePasseActuelCorrect(telephone: string, motDePasse: string, ip: string): Promise<boolean> {
+  const cle = `compte-modif:${telephone}`;
+  if (await estBloqueDb(cle, 8)) return false;
+  const { data } = await createServiceSupabaseClient().from("clients").select("mot_de_passe_hash").eq("telephone", telephone).maybeSingle();
+  const bon = !!data?.mot_de_passe_hash && (await bcrypt.compare(motDePasse, data.mot_de_passe_hash));
+  if (!bon) await enregistrerEchecDb(cle, 15 * 60 * 1000);
+  void ip;
+  return bon;
+}
+
+export async function changerMotDePasse(telephone: string, actuel: string, nouveau: string, ip: string): Promise<{ ok: true } | { ok: false; erreur: string }> {
+  if (nouveau.length < LONGUEUR_MIN_MOT_DE_PASSE) return { ok: false, erreur: `Ton nouveau mot de passe doit faire au moins ${LONGUEUR_MIN_MOT_DE_PASSE} caractères.` };
+  if (nouveau.length > 100) return { ok: false, erreur: "Mot de passe trop long." };
+  if (!(await motDePasseActuelCorrect(telephone, actuel, ip))) return { ok: false, erreur: "Mot de passe actuel incorrect." };
+  const { error } = await createServiceSupabaseClient().from("clients").update({ mot_de_passe_hash: await bcrypt.hash(nouveau, 10) }).eq("telephone", telephone);
+  return error ? { ok: false, erreur: "Impossible d'enregistrer, réessaie." } : { ok: true };
+}
+
+/**
+ * Changer d'e-mail : mot de passe exigé (un compte volé ne peut pas rediriger les liens), puis un lien est envoyé au NOUVEL e-mail ;
+ * l'ancien reste valable tant que ce lien n'est pas cliqué.
+ */
+export async function demanderChangementEmail(telephone: string, motDePasse: string, nouvelEmail: string, ip: string): Promise<{ ok: true } | { ok: false; erreur: string }> {
+  const email = normaliserEmail(nouvelEmail);
+  if (!email) return { ok: false, erreur: "E-mail invalide." };
+  if (!(await motDePasseActuelCorrect(telephone, motDePasse, ip))) return { ok: false, erreur: "Mot de passe incorrect." };
+  const supabase = createServiceSupabaseClient();
+  const { data: pris } = await supabase.from("clients").select("telephone").eq("email", email).not("email_confirme_le", "is", null).maybeSingle();
+  if (pris && pris.telephone !== telephone) return { ok: false, erreur: "Cet e-mail est déjà utilisé par un autre compte." };
+
+  const jeton = randomBytes(32).toString("base64url");
+  await supabase.from("confirmations_email").update({ utilise_le: new Date().toISOString() }).eq("telephone", telephone).is("utilise_le", null);
+  const { error } = await supabase.from("confirmations_email").insert({
+    telephone,
+    email,
+    jeton_hash: empreinte(jeton),
+    accepte_offres: false,
+    expire_le: new Date(Date.now() + VALIDITE_LIEN_MS).toISOString(),
+  });
+  if (error) return { ok: false, erreur: "Impossible de préparer l'e-mail, réessaie." };
+  const envoi = await envoyerEmail(
+    email,
+    "Confirme ton nouvel e-mail 3 Sauces",
+    construireEmailClientHtml(
+      `<p>Bonjour,</p>
+<p>Clique sur le bouton ci-dessous pour <strong>confirmer ce nouvel e-mail</strong> sur ton espace 3 Sauces. Tes e-mails (confirmation de commande, mot de passe oublié) arriveront désormais ici.</p>
+<p style="font-size:12px;color:#777777;">Ce lien est valable 48 heures. Si tu n'as rien demandé, ignore simplement cet e-mail : rien ne changera.</p>`,
+      "Confirmer mon nouvel e-mail",
+      `${URL_SITE}/compte/email?jeton=${jeton}`
+    )
+  );
+  return envoi.ok ? { ok: true } : { ok: false, erreur: "L'e-mail n'a pas pu être envoyé, réessaie dans quelques minutes." };
+}
+
+/** Lien reçu au nouvel e-mail : enregistre l'adresse et la confirme. Renvoie le téléphone du compte, ou null si le lien est invalide. */
+export async function confirmerChangementEmail(jeton: string): Promise<string | null> {
+  if (!jeton || jeton.length < 20) return null;
+  const supabase = createServiceSupabaseClient();
+  const { data: demande } = await supabase.from("confirmations_email").select("*").eq("jeton_hash", empreinte(jeton)).maybeSingle();
+  if (!demande || demande.utilise_le || new Date(demande.expire_le).getTime() < Date.now()) return null;
+  const maintenant = new Date().toISOString();
+  const { error } = await supabase.from("clients").update({ email: demande.email, email_confirme_le: maintenant }).eq("telephone", demande.telephone);
+  if (error) return null;
+  await supabase.from("confirmations_email").update({ utilise_le: maintenant }).eq("id", demande.id);
+  return demande.telephone;
 }

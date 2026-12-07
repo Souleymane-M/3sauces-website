@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { AccueilClient } from "@/lib/compte/compte";
+import { InfosCompteApp } from "./infos-compte";
 
 const LIBELLE_STATUT: Record<string, string> = {
   en_attente: "Reçue",
@@ -71,6 +72,8 @@ export function AccueilCompteApp({ accueil }: { accueil: AccueilClient }) {
           </ul>
         )}
       </div>
+
+      <InfosCompteApp accueil={accueil} />
 
       <button type="button" onClick={seDeconnecter} disabled={sortie} className="w-full text-center text-sm font-semibold text-gray-600 underline">
         Me déconnecter

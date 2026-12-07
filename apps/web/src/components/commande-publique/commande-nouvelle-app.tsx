@@ -1613,6 +1613,7 @@ export function CommandeNouvelleApp({
 
   // Reconnaissance du client (points de fidélité) : mêmes propriétés pour la carte de l'accueil et celle du formulaire.
   const proprietesCarteFidelite: ComponentProps<typeof CarteFidelite> = {
+    connecte: !!profilConnecte,
     telephoneExterne: telephone,
     emailExterne: email,
     montantPanier: total,
@@ -1751,7 +1752,9 @@ export function CommandeNouvelleApp({
                         fideliteVerifiee.tamponsDisponibles > 0 ? ` · ${fideliteVerifiee.tamponsDisponibles * MONTANT_RECOMPENSE} € de récompense` : ""
                       }`;
                     })()
-                  : "🎁 Déjà client chez 3 Sauces ? Vois tes points de fidélité"}
+                  : profilConnecte
+                    ? `🎁 Bonjour${profilConnecte.prenom ? ` ${profilConnecte.prenom}` : ""} · voir mes points de fidélité`
+                    : "🎁 Mon espace 3 Sauces : mes points de fidélité"}
               </span>
               <span aria-hidden="true" className="text-gray-700">
                 {accueilFideliteOuvert ? "▲" : "▼"}
@@ -1759,27 +1762,6 @@ export function CommandeNouvelleApp({
             </button>
             {/* Toujours monté (même replié) : la reconnaissance du client et ses points se calculent dès l'arrivée. */}
             <div className={accueilFideliteOuvert ? "space-y-2 px-3 pb-3" : "hidden"}>
-              <p className="text-sm font-semibold text-gray-900">Renseigne ton numéro de téléphone et ton e-mail pour voir tes points de fidélité.</p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <input
-                  id="accueil-telephone"
-                  value={telephone}
-                  onChange={(e) => setTelephone(e.target.value)}
-                  inputMode="tel"
-                  placeholder="Téléphone (0639123456)"
-                  aria-label="Ton numéro de téléphone"
-                  className="rounded border border-gray-300 bg-white p-2 text-base text-gray-900"
-                />
-                <input
-                  id="accueil-email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  type="email"
-                  placeholder="E-mail"
-                  aria-label="Ton e-mail"
-                  className="rounded border border-gray-300 bg-white p-2 text-base text-gray-900"
-                />
-              </div>
               <CarteFidelite {...proprietesCarteFidelite} integre />
             </div>
           </div>

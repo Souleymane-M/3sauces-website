@@ -1296,6 +1296,7 @@ export function CommandePubliqueApp({
             </button>
 
             <CarteFidelite
+              connecte={false}
               montantPanier={total}
               nbTampons={nbTamponsEffectif}
               onChangeNbTampons={setNbTampons}
