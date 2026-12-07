@@ -122,3 +122,25 @@ body {
     animation: none;
   }
 }
+
+/* Bandeau « plus que X € » du panier : une seule apparition, jamais de clignotement. */
+@keyframes apparition-seuil {
+  from {
+    transform: translateY(40px) scale(0.96);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.bandeau-seuil {
+  animation: apparition-seuil 0.45s cubic-bezier(0.2, 0.8, 0.2, 1.2) 1 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bandeau-seuil {
+    animation: none;
+  }
+}

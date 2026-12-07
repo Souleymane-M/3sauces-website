@@ -1570,6 +1570,47 @@ export function CommandeNouvelleApp({
   const accompagnementsSuggeres = SUGGESTIONS_ET_AVEC_CA.map((debut) =>
     produits.find((p) => p.nom.startsWith(debut) && p.nbSaveursMax === 0 && p.nbViandesMax === 0)
   ).filter((p): p is ProduitPublic => !!p);
+  // Bandeau « plus que X € » (demande du patron, 2026-12-07) : à 2,50 € ou moins d'une canette offerte (puis d'un point de fidélité quand
+  // l'offre canette est finie), avec des ajouts en un clic. Jamais avec des points utilisés ni une offre spéciale : elles ne se cumulent pas.
+  const resteSeuil = offreCanetteJour ? MONTANT_PAR_CANETTE_OFFERTE - (montantAPayer % MONTANT_PAR_CANETTE_OFFERTE) : resteProchainPoint;
+  const bandeauSeuilActif = montantAPayer > 0 && nbTamponsEffectif === 0 && !offreSpecialeActive && resteSeuil > 0.001 && resteSeuil <= 2.5;
+  const articlesSeuil = bandeauSeuilActif
+    ? ["Patate douce", "Frites", "Jimbi", "Manioc", "Ailes de poulet", "Salade"]
+        .map((debut) => produits.find((p) => p.nom.startsWith(debut) && p.nbSaveursMax === 0 && p.nbViandesMax === 0 && p.stockJour !== 0 && p.prix >= resteSeuil - 0.001))
+        .filter((p): p is ProduitPublic => !!p)
+        .slice(0, 3)
+    : [];
+  const bandeauSeuil = (ajoutDirect: boolean) =>
+    bandeauSeuilActif ? (
+      <div className="bandeau-seuil rounded-xl border-4 border-[#F2A53B] bg-white p-2 shadow-2xl" role="status">
+        <p className="text-center text-sm font-extrabold" style={{ color: ROUGE }}>
+          🎁 Plus que {euros(resteSeuil)} {offreCanetteJour ? "pour ta canette OFFERTE" : "pour 1 point de fidélité"}
+        </p>
+        {ajoutDirect ? (
+          <div className="mt-1.5 flex justify-start gap-2 overflow-x-auto sm:justify-center">
+            {articlesSeuil.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => ajouterAuPanier(p, [], [], [], null, 1, null, [], false, false, false, [], [], undefined, false, true)}
+                className="shrink-0 whitespace-nowrap rounded-full border-2 border-[#8B2020] bg-[#FFF8F0] px-3 py-1.5 text-sm font-extrabold text-gray-900 active:scale-95"
+              >
+                + {nomSansMultiplicateur(p.nom)} {euros(p.prix)}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => document.getElementById("et-avec-ca")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="mx-auto mt-2 block rounded-full border-2 border-[#8B2020] bg-[#FFF8F0] px-4 py-1.5 text-sm font-extrabold text-gray-900"
+          >
+            Choisir quoi ajouter ↑
+          </button>
+        )}
+      </div>
+    ) : null;
+
   const messageTotalApayer =
     nbTamponsEffectif > 0
       ? `${nbTamponsEffectif * NB_TAMPONS_RECOMPENSE} points de fidélité : −${euros(nbTamponsEffectif * MONTANT_RECOMPENSE)}`
@@ -2506,10 +2547,21 @@ export function CommandeNouvelleApp({
         </div>
       )}
 
+      {vue === "panier" && bandeauSeuilActif && (
+        <>
+          <div className="h-28" aria-hidden="true" />
+          <div className="fixed inset-x-0 bottom-0 z-40 px-4 pb-4 pt-2">
+            <div className="mx-auto max-w-lg">{bandeauSeuil(!enGroupe)}</div>
+          </div>
+        </>
+      )}
+
       {/* Barre du bas : « Plat suivant » en mode plusieurs, puis panier */}
+      {vue === "menu" && mode !== null && (enGroupe || nbArticles > 0) && bandeauSeuilActif && <div className="h-28" aria-hidden="true" />}
       {vue === "menu" && mode !== null && (enGroupe || nbArticles > 0) && (
         <div className="fixed inset-x-0 bottom-0 z-40 px-4 pb-4 pt-2">
           <div className="mx-auto max-w-lg space-y-2">
+            {bandeauSeuil(true)}
             {enGroupe &&
               (resteAuPlatActif > 0 ? (
                 <div className="rounded-xl border-2 border-gray-500 bg-white px-4 py-3 text-center shadow-lg">
