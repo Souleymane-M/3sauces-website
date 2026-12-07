@@ -9,6 +9,6 @@ export async function POST(request: Request) {
   if (!identifiant || identifiant.length > 120) return NextResponse.json({ error: "Indique ton numéro de téléphone ou ton e-mail." }, { status: 400 });
   const ip = (await headers()).get("x-forwarded-for") ?? "local";
   const resultat = await demanderLienCompte(identifiant, typeof body?.email === "string" ? body.email : undefined, ip);
-  if (!resultat.ok) return NextResponse.json({ error: resultat.erreur }, { status: 429 });
-  return NextResponse.json({ ok: true, besoinEmail: resultat.besoinEmail === true });
+  if (!resultat.ok) return NextResponse.json({ error: resultat.erreur }, { status: resultat.limite ? 429 : 400 });
+  return NextResponse.json({ ok: true, besoinEmail: resultat.besoinEmail === true, emailMasque: resultat.emailMasque ?? null });
 }

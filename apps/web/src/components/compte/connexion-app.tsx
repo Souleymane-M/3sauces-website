@@ -16,7 +16,7 @@ export function ConnexionCompteApp() {
   const [besoinEmail, setBesoinEmail] = useState(false);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
-  const [envoye, setEnvoye] = useState(false);
+  const [envoye, setEnvoye] = useState<{ emailMasque: string | null } | null>(null);
 
   async function seConnecter() {
     setEnCours(true);
@@ -51,7 +51,7 @@ export function ConnexionCompteApp() {
       else if (data.besoinEmail) {
         setBesoinEmail(true);
         if (besoinEmail) setErreur("Vérifie ton e-mail.");
-      } else setEnvoye(true);
+      } else setEnvoye({ emailMasque: typeof data.emailMasque === "string" ? data.emailMasque : null });
     } catch {
       setErreur("Connexion impossible, réessaie.");
     } finally {
@@ -65,8 +65,23 @@ export function ConnexionCompteApp() {
         <p className="text-4xl">📧</p>
         <p className="mt-2 text-xl font-extrabold text-black">Regarde ta boîte mail</p>
         <p className="mt-2 text-sm text-gray-700">
-          Si ce compte existe, tu viens de recevoir un e-mail avec un bouton pour choisir ton mot de passe. Pense à regarder dans les courriers indésirables.
+          {envoye.emailMasque ? (
+            <>
+              On t&apos;a envoyé un e-mail à <strong>{envoye.emailMasque}</strong> avec un bouton pour choisir ton mot de passe.
+            </>
+          ) : (
+            "On t'a envoyé un e-mail avec un bouton pour choisir ton mot de passe."
+          )}{" "}
+          Pense à regarder dans les courriers indésirables.
         </p>
+        {erreur && <p className="mt-3 rounded-lg border-2 border-red-600 bg-red-50 p-2 text-sm font-semibold text-red-800">⚠️ {erreur}</p>}
+        <button type="button" onClick={demanderLien} disabled={enCours} className={`${bouton} mt-5`}>
+          {enCours ? "…" : "Renvoyer l'e-mail"}
+        </button>
+        <button type="button" onClick={() => { setEnvoye(null); setMode("connexion"); setBesoinEmail(false); setErreur(null); }} className="mt-4 w-full text-center text-sm font-semibold text-gray-700 underline">
+          Retour à la connexion
+        </button>
+        <p className="mt-4 text-xs text-gray-600">Toujours rien ? Écris-nous sur WhatsApp au 06 39 63 81 78.</p>
       </div>
     );
   }
@@ -81,9 +96,9 @@ export function ConnexionCompteApp() {
           type="text"
           value={identifiant}
           onChange={(e) => setIdentifiant(e.target.value)}
-          placeholder="Téléphone ou e-mail"
+          placeholder={mode === "lien" ? "Ton numéro de téléphone" : "Téléphone ou e-mail"}
           autoComplete="username"
-          aria-label="Téléphone ou e-mail"
+          aria-label={mode === "lien" ? "Ton numéro de téléphone" : "Téléphone ou e-mail"}
           className={champ}
         />
         {mode === "connexion" && (

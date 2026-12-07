@@ -53,7 +53,14 @@ async function aDejaCommande(telephone: string): Promise<boolean> {
   return (count ?? 0) > 0;
 }
 
-export type ResultatDemandeLien = { ok: true; besoinEmail?: boolean } | { ok: false; erreur: string };
+export type ResultatDemandeLien =
+  | { ok: true; besoinEmail?: boolean; emailMasque?: string }
+  | { ok: false; erreur: string; limite?: boolean };
+
+/** « m***@gmail.com » : montre à quelle adresse le lien est parti, sans la révéler en entier. */
+function masquerEmail(email: string): string {
+  return email.replace(/^(.).*(@.*)$/, "$1***$2");
+}
 
 /**
  * « Créer mon compte » et « Mot de passe oublié » : même chemin. Le lien part TOUJOURS vers l'e-mail du compte s'il est déjà confirmé ;
@@ -64,24 +71,32 @@ export async function demanderLienCompte(identifiant: string, emailSaisi: string
   const cleLimite = `compte-lien:${identifiant.trim().toLowerCase()}`;
   const cleIp = `compte-lien-ip:${ip}`;
   if ((await estBloqueDb(cleLimite, 4)) || (await estBloqueDb(cleIp, 20))) {
-    return { ok: false, erreur: "Trop de demandes, réessaie dans une heure." };
+    return { ok: false, erreur: "Trop de demandes, réessaie dans une heure.", limite: true };
   }
   await Promise.all([enregistrerEchecDb(cleLimite, 60 * 60 * 1000), enregistrerEchecDb(cleIp, 60 * 60 * 1000)]);
 
+  const identifiantEstEmail = identifiant.includes("@");
+  if (!identifiantEstEmail && !normaliserTelephone(identifiant)) return { ok: false, erreur: "Numéro de téléphone invalide." };
   const client = await trouverClient(identifiant);
+  // Un e-mail n'identifie un compte que s'il est déjà confirmé ; pour créer son compte, on part du numéro de téléphone des commandes.
+  if (identifiantEstEmail && !client) {
+    return { ok: false, erreur: "Aucun compte avec cet e-mail. Entre le numéro de téléphone de tes commandes pour créer ton compte." };
+  }
   const emailConfirme = client?.email && client.email_confirme_le ? client.email : null;
   let destinataire = emailConfirme;
   if (!destinataire) {
     const saisi = emailSaisi ? normaliserEmail(emailSaisi) : null;
+    if (!client || !(await aDejaCommande(client.telephone))) {
+      return { ok: false, erreur: "Ce numéro n'a pas encore commandé chez 3 Sauces. Utilise le numéro de ta commande, ou passe ta première commande sur 3sauces.fr." };
+    }
     if (!saisi) return { ok: true, besoinEmail: true };
-    if (!client || !(await aDejaCommande(client.telephone))) return { ok: true }; // silence : on ne révèle pas si le numéro existe
     // Un e-mail déjà confirmé sur un autre compte ne peut pas être repris.
     const { data: pris } = await createServiceSupabaseClient().from("clients").select("telephone").eq("email", saisi).not("email_confirme_le", "is", null).maybeSingle();
     if (pris && pris.telephone !== client.telephone) return { ok: false, erreur: "Cet e-mail est déjà utilisé par un autre compte." };
     destinataire = saisi;
   }
-  if (!client) return { ok: true };
 
+  if (!client) return { ok: false, erreur: "Compte introuvable." };
   const supabase = createServiceSupabaseClient();
   const jeton = randomBytes(32).toString("base64url");
   await supabase.from("liens_compte_client").update({ utilise_le: new Date().toISOString() }).eq("telephone", client.telephone).is("utilise_le", null);
@@ -105,7 +120,7 @@ export async function demanderLienCompte(identifiant: string, emailSaisi: string
     )
   );
   if (!envoi.ok) return { ok: false, erreur: "L'e-mail n'a pas pu être envoyé, réessaie dans quelques minutes." };
-  return { ok: true };
+  return { ok: true, emailMasque: masquerEmail(destinataire) };
 }
 
 /** Vérifie un lien sans le consommer (pour afficher la page). */
