@@ -153,20 +153,6 @@ function nomOuNumeroAffiche(commande: CommandePourImpression): string {
   return commande.nom.trim() || `Commande ${formaterNumeroTicket(commande.numero)}`;
 }
 
-/**
- * Ticket client : seulement les initiales du client (« N. B. »), jamais son nom — le ticket reste agrafé au sac et peut être lu par n'importe qui
- * (demande du patron, 2026-12-05). Le bon de cuisine, lui, garde le nom complet : il reste dans la boutique.
- */
-function nomAbregeAffiche(commande: CommandePourImpression): string {
-  const initiales = commande.nom
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((mot) => `${mot.charAt(0).toLocaleUpperCase("fr-FR")}.`)
-    .join(" ");
-  return initiales || `Commande ${formaterNumeroTicket(commande.numero)}`;
-}
-
 /** Téléphone partiel pour le ticket client : 4 premiers et 2 derniers chiffres (« 0639....76 »), jamais le numéro complet. */
 function telephonePartielAffiche(telephone: string): string {
   const chiffres = formaterTelephonePourAppel(telephone).replace(/\D/g, "");
@@ -530,7 +516,7 @@ function imprimerBlocClient(b: ConstructeurTicket, commande: CommandePourImpress
   b.ligne(BORDURE_BLOC_CLIENT, { align: "center", gras: true, taille: 1 });
   b.ligne(libelleCanal(commande.canal).toUpperCase(), { align: "center", gras: true, taille: 2 });
   b.ligne(BORDURE_BLOC_CLIENT, { align: "center", gras: true, taille: 1 });
-  b.ligne(nomAbregeAffiche(commande), { align: "left", gras: true, taille: 2 });
+  b.ligne(nomOuNumeroAffiche(commande), { align: "left", gras: true, taille: 2 });
   if (commande.heureSouhaitee) {
     b.brut(`<feed line="1"/>`);
     b.ligne(libelleDateHeureCourte(commande.heureSouhaitee, commande.adresse), { align: "left", gras: true, taille: 2 });
@@ -678,7 +664,7 @@ function construireContenuTicketClient(
 
   // Livraison : le nom figure dans le bloc encadré plus bas. Sinon, le numéro est déjà en en-tête : nom seulement s'il existe.
   if (commande.canal !== "livraison" && commande.nom.trim()) {
-    b.ligne(nomAbregeAffiche(commande), { align: "left", gras: true, taille: 2 });
+    b.ligne(commande.nom.trim(), { align: "left", gras: true, taille: 2 });
   }
   separateur(b);
 
