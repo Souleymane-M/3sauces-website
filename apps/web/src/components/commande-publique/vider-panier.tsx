@@ -8,6 +8,7 @@ export function ViderPanier() {
     try {
       sessionStorage.removeItem("3sauces_nouvelle_commande_panier");
       sessionStorage.removeItem("3sauces_commande_panier");
+      localStorage.removeItem("3sauces_panier_avant_paiement");
     } catch {
       /* stockage indisponible : rien à vider */
     }

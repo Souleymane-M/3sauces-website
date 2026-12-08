@@ -116,6 +116,9 @@ const FOND_PAGE = "#F5F0E8";
 
 /** Panier en cours : survit à un rechargement de l'onglet, jamais à une nouvelle visite. */
 const CLE_PANIER = "3sauces_nouvelle_commande_panier";
+/** Copie du panier gardée juste avant la page de paiement : au retour (autre onglet, appli de la banque…), le panier de l'onglet peut être vide. */
+const CLE_PANIER_PAIEMENT = "3sauces_panier_avant_paiement";
+const DUREE_PANIER_PAIEMENT_MS = 2 * 60 * 60 * 1000;
 /** Identité mémorisée sur l'appareil (jamais envoyée ailleurs que dans la commande). */
 const CLE_IDENTITE = "3sauces_identite_client";
 
@@ -270,7 +273,13 @@ export function CommandeNouvelleApp({
   useEffect(() => {
     queueMicrotask(() => {
       try {
-        const brut = sessionStorage.getItem(CLE_PANIER);
+        let brut = sessionStorage.getItem(CLE_PANIER);
+        // Retour du paiement en ligne sans avoir payé : on reprend le panier de l'onglet, sinon la copie faite avant de partir payer.
+        const retourPaiement = new URLSearchParams(window.location.search).get("paiementAnnule") === "1";
+        if (retourPaiement && !(brut && (JSON.parse(brut).panier?.length ?? 0) > 0)) {
+          const copie = JSON.parse(localStorage.getItem(CLE_PANIER_PAIEMENT) ?? "null") as { quand?: number; etat?: unknown } | null;
+          if (copie?.etat && Date.now() - (copie.quand ?? 0) < DUREE_PANIER_PAIEMENT_MS) brut = JSON.stringify(copie.etat);
+        }
         if (brut) {
           const etat = JSON.parse(brut);
           if (Array.isArray(etat.panier)) setPanier(
@@ -286,6 +295,8 @@ export function CommandeNouvelleApp({
           if (typeof etat.platActif === "number") setPlatActif(etat.platActif);
           if (Array.isArray(etat.nomsPlats) && etat.nomsPlats.length > 0) setNomsPlats(etat.nomsPlats);
           if (Array.isArray(etat.boissonOfferteSaveurs)) setBoissonOfferteSaveurs(etat.boissonOfferteSaveurs);
+          // Au retour du paiement, le client arrive directement sur son panier.
+          if (retourPaiement && Array.isArray(etat.panier) && etat.panier.length > 0) setVue("panier");
         }
       } catch {
         // sessionStorage indisponible ou corrompu : on repart d'un panier vide.
@@ -436,6 +447,16 @@ export function CommandeNouvelleApp({
   const [erreur, setErreur] = useState<string | null>(null);
   // Retour de Stripe sans avoir payé (bouton « retour » de la page de paiement) : on le dit au client et on lui garde son panier.
   const [paiementAnnule, setPaiementAnnule] = useState(false);
+  useEffect(() => {
+    // Retour depuis la page de paiement avec le bouton « précédent » : la page est rendue telle quelle, on débloque le bouton.
+    const auRetour = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setEnvoiEnCours(false);
+      setPaiementAnnule(true);
+    };
+    window.addEventListener("pageshow", auRetour);
+    return () => window.removeEventListener("pageshow", auRetour);
+  }, []);
   useEffect(() => {
     try {
       if (new URLSearchParams(window.location.search).get("paiementAnnule") === "1") {
@@ -1122,6 +1143,14 @@ export function CommandeNouvelleApp({
           setErreur(dataPaiement.error ?? "Impossible de démarrer le paiement en ligne.");
           return;
         }
+        try {
+          localStorage.setItem(
+            CLE_PANIER_PAIEMENT,
+            JSON.stringify({ quand: Date.now(), etat: { panier, boissonOfferteSaveurs, mode, platActif, nomsPlats } })
+          );
+        } catch {
+          // Stockage indisponible : le panier de l'onglet reste la seule copie.
+        }
         // Le panier n'est PAS vidé ici : si le client revient de la page de paiement sans payer, il le retrouve.
         // Il est vidé sur la page de confirmation (voir ViderPanier).
         window.location.assign(dataPaiement.url);
@@ -1130,6 +1159,7 @@ export function CommandeNouvelleApp({
 
       try {
         sessionStorage.removeItem(CLE_PANIER);
+        localStorage.removeItem(CLE_PANIER_PAIEMENT);
       } catch {
         // Non bloquant.
       }
@@ -1716,7 +1746,21 @@ export function CommandeNouvelleApp({
       {paiementAnnule && (
         <div className="flex items-start justify-between gap-3 px-4 py-3 text-sm font-bold text-white" style={{ backgroundColor: "#8B2020" }} role="alert">
           <span>
-            Paiement non terminé : ta commande n&apos;est PAS validée. Ton panier est conservé. <b>Si ta banque pose problème, choisis de payer en espèces à la livraison (ou au comptoir) : c&apos;est le même prix.</b> Sinon, tu peux réessayer le paiement en ligne.
+            Paiement non terminé : ta commande n&apos;est PAS validée.{panier.length > 0 ? " Ton panier est conservé." : ""} <b>Si ta banque pose problème, choisis de payer en espèces à la livraison (ou au comptoir) : c&apos;est le même prix.</b> Sinon, tu peux réessayer le paiement en ligne.
+            {panier.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPaiementAnnule(false);
+                  aller("panier");
+                }}
+                className="mt-3 block w-full rounded-lg bg-white px-4 py-3 text-center text-base font-extrabold text-[#8B2020]"
+              >
+                🛒 Retourner à mon panier
+              </button>
+            ) : (
+              <span className="mt-2 block">Ton panier n&apos;a pas pu être retrouvé : ajoute à nouveau tes plats, ou appelle-nous au 06 39 63 81 78.</span>
+            )}
           </span>
           <button type="button" onClick={() => setPaiementAnnule(false)} aria-label="Fermer ce message" className="shrink-0 text-lg leading-none">
             ✕
