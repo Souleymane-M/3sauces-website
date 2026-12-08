@@ -11,7 +11,7 @@ import { notifierPaiementConfirme, notifierCommandeRecue, notifierCommandeModifi
 import { messageTempsFort } from "@/lib/commande-publique/temps-forts";
 import { TAUX_POINTS_AVEC_CANETTE, nombreCanettesOffertes, nombreCanettesOffertesComptoir } from "@/lib/commande-publique/offre-canette";
 import { chargerLieuxDesactives } from "@/lib/commande-publique/lieux-desactives";
-import { lieuDeLAdresse, messageLieuIndisponible } from "@/lib/commande-publique/lieux-livraison";
+import { lieuDeLAdresse, lieuOuvert, messageLieuIndisponible, minimumLivraison } from "@/lib/commande-publique/lieux-livraison";
 import { suiviOffresCommande } from "@/lib/commande-publique/offres-commande";
 import {
   NOM_PRODUIT_VIANDE_SUPPLEMENTAIRE,
@@ -780,6 +780,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Livraison indisponible pour le moment." }, { status: 400 });
     }
     const lieuCaisse = lieuDeLAdresse(adresse);
+    if (lieuCaisse && !lieuOuvert(lieuCaisse, dateMayotteIso())) {
+      return NextResponse.json({ error: messageLieuIndisponible(lieuCaisse.nom) }, { status: 400 });
+    }
     if (lieuCaisse && (await chargerLieuxDesactives(supabase)).includes(lieuCaisse.id)) {
       return NextResponse.json({ error: messageLieuIndisponible(lieuCaisse.nom) }, { status: 400 });
     }
@@ -806,10 +809,11 @@ export async function POST(request: Request) {
   // Minimum de commande pour la livraison : vérifié sur le montant RÉEL à
   // payer (après tampons), jamais sur le montant brut du panier — même
   // correctif que /api/commande, cf. commande #509, 2026-10-21.
-  if (body.canal === "livraison" && montant < parametres.minimum_commande) {
+  const minimumLieu = minimumLivraison(lieuDeLAdresse(adresse), parametres.minimum_commande);
+  if (body.canal === "livraison" && montant < minimumLieu) {
     return NextResponse.json(
       {
-        error: `Minimum de commande pour la livraison : ${parametres.minimum_commande.toFixed(2)} € (après utilisation d'éventuels points de fidélité).`,
+        error: `Minimum de commande pour la livraison : ${minimumLieu.toFixed(2)} € (après utilisation d'éventuels points de fidélité).`,
       },
       { status: 400 }
     );
@@ -1249,9 +1253,10 @@ export async function PATCH(request: Request) {
     if (!zone || !communesActives.has(zone)) {
       return NextResponse.json({ error: "Zone de livraison invalide." }, { status: 400 });
     }
-    if (montant < parametres.minimum_commande) {
+    const minimumLieu = minimumLivraison(lieuDeLAdresse(adresse), parametres.minimum_commande);
+    if (montant < minimumLieu) {
       return NextResponse.json(
-        { error: `Minimum de commande pour la livraison : ${parametres.minimum_commande.toFixed(2)} €.` },
+        { error: `Minimum de commande pour la livraison : ${minimumLieu.toFixed(2)} €.` },
         { status: 400 }
       );
     }

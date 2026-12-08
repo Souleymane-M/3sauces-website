@@ -15,7 +15,7 @@ import {
   heureDebutLivraison,
   prochainesDatesOuvertes,
 } from "@/lib/commande-publique/creneau";
-import { composerAdresseLivraison, messageLieuIndisponible, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
+import { composerAdresseLivraison, lieuDeLAdresse, lieuOuvert, messageLieuIndisponible, minimumLivraison, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
 import { chargerLieuxDesactives } from "@/lib/commande-publique/lieux-desactives";
 import { limiterDebit } from "@/lib/auth/rate-limit";
 import type {
@@ -762,7 +762,7 @@ export async function POST(request: Request) {
     if (body.lieuId) {
       // Nouveau site : lieu choisi dans la liste, adresse composée côté serveur, créneaux fixes imposés.
       const lieu = trouverLieu(body.lieuId);
-      if (!lieu) {
+      if (!lieu || !lieuOuvert(lieu, dateMayotteIso())) {
         return NextResponse.json({ error: "Lieu de livraison invalide." }, { status: 400 });
       }
       if ((await chargerLieuxDesactives(supabase)).includes(lieu.id)) {
@@ -1040,10 +1040,11 @@ export async function POST(request: Request) {
   // panier brut au-dessus du seuil (bug réel constaté le 2026-10-21,
   // commande #509 : 14,50€ bruts, 4,50€ nets après 10€ de tampons,
   // livraison acceptée alors que le minimum est 8€).
-  if (body.canal === "livraison" && montantFinal < parametres.minimum_commande) {
+  const minimumLieu = minimumLivraison(lieuDeLAdresse(adresse), parametres.minimum_commande);
+  if (body.canal === "livraison" && montantFinal < minimumLieu) {
     return NextResponse.json(
       {
-        error: `Minimum de commande pour la livraison : ${parametres.minimum_commande.toFixed(2)} € (après utilisation d'éventuels points de fidélité). Choisis le retrait sur place en dessous de ce montant.`,
+        error: `Minimum de commande pour la livraison : ${minimumLieu.toFixed(2)} € (après utilisation d'éventuels points de fidélité). Choisis le retrait sur place en dessous de ce montant.`,
       },
       { status: 400 }
     );

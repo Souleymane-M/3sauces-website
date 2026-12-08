@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { LIEUX_PRINCIPAUX, VILLAGES } from "@/lib/commande-publique/lieux-livraison";
+import { LIEUX_PRINCIPAUX, PLAGES, VILLAGES } from "@/lib/commande-publique/lieux-livraison";
 
 interface LivraisonActiveAppProps {
   actifInitial: boolean;
@@ -106,13 +106,15 @@ export function LivraisonActiveApp({ actifInitial, lieuxDesactivesInitiaux = [] 
         {desactives.length > 0 && (
           <p className="mt-1 rounded bg-red-900/50 px-2 py-1 text-xs font-bold text-red-200">
             {desactives.length} lieu{desactives.length > 1 ? "x" : ""} désactivé{desactives.length > 1 ? "s" : ""} :{" "}
-            {[...LIEUX_PRINCIPAUX, ...VILLAGES].filter((l) => desactives.includes(l.id)).map((l) => l.nom).join(", ")}
+            {[...LIEUX_PRINCIPAUX, ...VILLAGES, ...PLAGES].filter((l) => desactives.includes(l.id)).map((l) => l.nom).join(", ")}
           </p>
         )}
         <p className="mt-2 text-xs text-gray-400">Lieux principaux</p>
         <ul className="divide-y divide-gray-800">{LIEUX_PRINCIPAUX.map((l) => interrupteurLieu(l.id, l.nom))}</ul>
         <p className="mt-2 text-xs text-gray-400">Villages</p>
         <ul className="divide-y divide-gray-800">{VILLAGES.map((l) => interrupteurLieu(l.id, l.nom))}</ul>
+        <p className="mt-2 text-xs text-gray-400">Plage</p>
+        <ul className="divide-y divide-gray-800">{PLAGES.map((l) => interrupteurLieu(l.id, l.nom))}</ul>
         <p className="mt-2 text-xs text-gray-500">Un lieu coupé reste coupé tant que tu ne le rallumes pas. Les commandes déjà prises ne bougent pas.</p>
       </div>
     </div>

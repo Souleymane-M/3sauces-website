@@ -12,6 +12,7 @@ export function lieuDeLivraison(adresse: string | null): string {
   const brute = (adresse ?? "").trim();
   if (!brute) return "Adresse non précisée";
   const a = sansAccents(brute);
+  if (a.includes("sakouli")) return "Plage de Sakouli";
   if (a.includes("univ")) return "Université de Mayotte";
   if (a.includes("technopole")) return "Technopole";
   if (a.includes("lycee") && !a.includes("tsararano")) return "Lycée de Dembéni";

@@ -43,7 +43,7 @@ import { FooterLegal } from "@/components/legal/footer-legal";
 import { PlanAcces } from "@/components/commande-publique/plan-acces";
 import { ConfigurateurNouveau } from "./configurateur-nouveau";
 import { SaveurModalPublique } from "./saveur-modal-publique";
-import { LIEUX_PRINCIPAUX, VILLAGES, creneauxLivraisonPossibles, libelleCreneauLieu, lieuPrincipalDeAdresse, nomsLieux, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
+import { LIEUX_PRINCIPAUX, PLAGES, VILLAGES, creneauxLivraisonPossibles, libelleCreneauLieu, lieuPrincipalDeAdresse, lieuOuvert, minimumLivraison, nomsLieux, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
 import { CreneauPicker } from "./creneau-picker";
 import { DatePicker } from "./date-picker";
 import { CarteFidelite } from "./carte-fidelite";
@@ -650,7 +650,8 @@ export function CommandeNouvelleApp({
   const choixRecompenseRequis = maxTamponsUtilisables > 0 && !choixRecompenseFait;
   const livraisonPossible = parametres.livraisonActive && parametres.zonesActives.length > 0;
   const totalApresTampons = Math.max(0, total - nbTamponsEffectif * MONTANT_RECOMPENSE);
-  const minimumAtteint = totalApresTampons >= parametres.minimumCommande;
+  const minimumLieu = minimumLivraison(lieu, parametres.minimumCommande);
+  const minimumAtteint = totalApresTampons >= minimumLieu;
   const montantAPayer = totalApresTampons;
   // Boisson 2 L offerte : calculée sur le montant que le client PAIE RÉELLEMENT (après ses points de fidélité), comme toutes les offres.
   const palierGroupeReel = palierGroupeActif(nbArticles, montantAPayer);
@@ -1057,7 +1058,7 @@ export function CommandeNouvelleApp({
         return;
       }
       if (!minimumAtteint) {
-        setErreur(`Minimum ${euros(parametres.minimumCommande)} pour la livraison. Choisis le retrait sur place ou ajoute des articles.`);
+        setErreur(`Minimum ${euros(minimumLieu)} pour la livraison. Choisis le retrait sur place ou ajoute des articles.`);
         return;
       }
     }
@@ -2390,11 +2391,6 @@ export function CommandeNouvelleApp({
               ))}
             </div>
             {!canal && <p className="text-sm font-semibold" style={{ color: ROUGE }}>Choisis une option pour continuer.</p>}
-            {canal === "livraison" && !minimumAtteint && (
-              <p className="text-sm font-semibold text-orange-800">
-                Minimum {euros(parametres.minimumCommande)} pour la livraison — ajoute des articles ou choisis le retrait.
-              </p>
-            )}
             {canal === "livraison" && (
               <div className="space-y-2 pt-1">
                 <div>
@@ -2419,6 +2415,15 @@ export function CommandeNouvelleApp({
                         </option>
                       ))}
                     </optgroup>
+                    {PLAGES.some((l) => lieuOuvert(l, aujourdHui)) && (
+                    <optgroup label="Plage">
+                      {PLAGES.filter((l) => lieuOuvert(l, aujourdHui)).map((l) => (
+                        <option key={l.id} value={l.id} disabled={parametres.lieuxDesactives.includes(l.id)}>
+                          {parametres.lieuxDesactives.includes(l.id) ? `${l.nom} — indisponible pour le moment` : `${l.nom} (dès ${l.minimum} €)`}
+                        </option>
+                      ))}
+                    </optgroup>
+                    )}
                   </select>
                   {parametres.lieuxDesactives.length > 0 && (
                     <p className="mt-1 text-sm font-semibold text-orange-800">
@@ -2436,6 +2441,21 @@ export function CommandeNouvelleApp({
                       onChange={(e) => setAdresse(e.target.value)}
                       className="mt-1 w-full rounded-lg border border-gray-400 bg-white p-3 text-base text-gray-900"
                     />
+                  </div>
+                )}
+                {!minimumAtteint && (
+                  <div className="space-y-2 rounded-lg border-2 border-orange-500 bg-orange-50 p-3">
+                    <p className="text-sm font-bold text-orange-900">
+                      Livraison{lieu?.minimum ? ` à la ${lieu.nom.replace("Plage", "plage")}` : ""} à partir de {euros(minimumLieu)} : il manque{" "}
+                      {euros(minimumLieu - totalApresTampons)}.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => aller("menu")}
+                      className="w-full rounded-lg bg-[#8B2020] py-3 text-base font-extrabold text-white"
+                    >
+                      ➕ Ajouter des plats
+                    </button>
                   </div>
                 )}
               </div>

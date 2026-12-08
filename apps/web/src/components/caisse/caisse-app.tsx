@@ -33,7 +33,7 @@ import { ConfigurateurNouveau } from "@/components/commande-publique/configurate
 import { SaveurModalPublique } from "@/components/commande-publique/saveur-modal-publique";
 import { QuantiteModalPublique } from "@/components/commande-publique/quantite-modal-publique";
 import { CreneauPicker } from "@/components/commande-publique/creneau-picker";
-import { LIEUX_PRINCIPAUX, TOUS_LES_LIEUX, VILLAGES, libelleCreneauLieu, nomsLieux, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
+import { LIEUX_PRINCIPAUX, PLAGES, TOUS_LES_LIEUX, VILLAGES, lieuOuvert, minimumLivraison, libelleCreneauLieu, nomsLieux, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
 import { DatePicker } from "@/components/commande-publique/date-picker";
 import type { CommandePourImpression } from "@/lib/impression/types";
 import { jouerAlerteSonore } from "@/lib/impression/alerte-sonore";
@@ -1021,7 +1021,8 @@ export function CaisseApp({
   // Sur le montant réellement encaissé (après tampons/remise), jamais le
   // panier brut — même correctif que /api/commande et /api/caisse/commandes,
   // cf. commande #509, 2026-10-21.
-  const minimumAtteint = totalApresRemises >= parametres.minimumCommande;
+  const minimumLieu = minimumLivraison(TOUS_LES_LIEUX.find((l) => adresse.trim().startsWith(l.nom)), parametres.minimumCommande);
+  const minimumAtteint = totalApresRemises >= minimumLieu;
   // Pourquoi on ne peut pas valider : toujours dit à la caissière, jamais un bouton muet (retour du patron, 2026-11-16 :
   // lieu de livraison sans précision, aucun message, commande impossible à valider).
   const raisonBlocage: string | null =
@@ -1032,7 +1033,7 @@ export function CaisseApp({
       : canal === "livraison" && !livraisonPossible
         ? "la livraison n'est pas disponible pour le moment."
         : canal === "livraison" && !minimumAtteint
-          ? `minimum ${parametres.minimumCommande.toFixed(2)} € pour la livraison : ajoute des articles ou choisis un autre mode.`
+          ? `minimum ${minimumLieu.toFixed(2)} € pour la livraison : ajoute des articles ou choisis un autre mode.`
           : canal === "livraison" && !adresse.trim()
             ? "choisis le lieu de livraison."
             : canal === "livraison" && /—\s*$/.test(adresse.trim())
@@ -2647,7 +2648,7 @@ export function CaisseApp({
               )}
               {canal === "livraison" && !minimumAtteint && (
                 <p className="mt-2 text-xs text-orange-600">
-                  Minimum {parametres.minimumCommande.toFixed(2)} € pour la livraison — ajoute des articles ou choisis
+                  Minimum {minimumLieu.toFixed(2)} € pour la livraison — ajoute des articles ou choisis
                   un autre canal.
                 </p>
               )}
@@ -2685,6 +2686,15 @@ export function CaisseApp({
                         </option>
                       ))}
                     </optgroup>
+                    {PLAGES.some((l) => lieuOuvert(l, dateMayotteIso())) && (
+                    <optgroup label="Plage">
+                      {PLAGES.filter((l) => lieuOuvert(l, dateMayotteIso())).map((l) => (
+                        <option key={l.id} value={l.id} disabled={parametres.lieuxDesactives.includes(l.id)}>
+                          {parametres.lieuxDesactives.includes(l.id) ? `${l.nom} — indisponible` : `${l.nom} (dès ${l.minimum} €)`}
+                        </option>
+                      ))}
+                    </optgroup>
+                    )}
                   </select>
                   {parametres.lieuxDesactives.length > 0 && (
                     <p className="mt-1 text-xs font-semibold text-orange-700">Livraison indisponible pour le moment : {nomsLieux(parametres.lieuxDesactives)}.</p>

@@ -17,6 +17,10 @@ export interface LieuLivraison {
   village: boolean;
   /** Lieu unique et sans ambiguïté (fac, lycée) : aucune précision demandée. */
   sansPrecision?: boolean;
+  /** Montant minimum à payer propre à ce lieu (€), quand il dépasse le minimum général de livraison. */
+  minimum?: number;
+  /** Premier jour (heure de Mayotte, « AAAA-MM-JJ ») où le lieu est proposé ; avant, il n'apparaît pas. */
+  aPartirDu?: string;
 }
 
 
@@ -41,7 +45,31 @@ export const VILLAGES: LieuLivraison[] = ["Dembéni", "Iloni", "Tsararano", "Haj
   village: true,
 }));
 
-export const TOUS_LES_LIEUX: LieuLivraison[] = [...LIEUX_PRINCIPAUX, ...VILLAGES];
+/** Plage livrée pendant les vacances (patron, 08/12/2026) : trajet hors commune, donc minimum de commande plus élevé. */
+export const PLAGES: LieuLivraison[] = [
+  {
+    id: "plage-sakouli",
+    nom: "Plage de Sakouli",
+    creneaux: null,
+    fourchetteMinutes: null,
+    village: false,
+    sansPrecision: true,
+    minimum: 30,
+    aPartirDu: "2026-12-14",
+  },
+];
+
+export const TOUS_LES_LIEUX: LieuLivraison[] = [...LIEUX_PRINCIPAUX, ...VILLAGES, ...PLAGES];
+
+/** Faux tant que le lieu n'est pas encore ouvert à la livraison (`jour` : date de Mayotte du jour). */
+export function lieuOuvert(lieu: LieuLivraison, jour: string): boolean {
+  return !lieu.aPartirDu || jour >= lieu.aPartirDu;
+}
+
+/** Minimum à payer pour une livraison : le minimum général, ou celui du lieu s'il est plus élevé. */
+export function minimumLivraison(lieu: LieuLivraison | null | undefined, general: number): number {
+  return Math.max(general, lieu?.minimum ?? 0);
+}
 
 export function trouverLieu(id: string | null | undefined): LieuLivraison | null {
   return TOUS_LES_LIEUX.find((l) => l.id === id) ?? null;
@@ -96,7 +124,7 @@ export function lieuPrincipalDeAdresse(adresse: string | null | undefined): Lieu
   if (/lyc/.test(a)) return LIEUX_PRINCIPAUX[1];
   if (/techno/.test(a)) return LIEUX_PRINCIPAUX[2];
   // Villages : uniquement l'adresse composée « Village — précision » (jamais un simple mot dans une saisie libre).
-  return VILLAGES.find((v) => adresse && (adresse.trim() === v.nom || adresse.trim().startsWith(`${v.nom} — `))) ?? null;
+  return [...VILLAGES, ...PLAGES].find((v) => adresse && (adresse.trim() === v.nom || adresse.trim().startsWith(`${v.nom} — `))) ?? null;
 }
 
 /** Lieu d'une adresse composée « Lieu » ou « Lieu — précision » (caisse, commandes enregistrées) ; null si l'adresse ne commence par aucun lieu connu. */
