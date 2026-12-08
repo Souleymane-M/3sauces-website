@@ -17,11 +17,17 @@ export async function GET() {
   }
 
   try {
-    const [commandes, aVenir, enLivraison] = await Promise.all([
+    const [toutes, aVenir, toutesLivraisons] = await Promise.all([
       listerCommandesActives(),
       listerCommandesAVenir(),
       listerLivraisonsEnCours(),
     ]);
+    // Écran cuisine : seulement le jour même (les commandes d'hier et d'avant se traitent depuis l'écran des commandes ou le comptoir).
+    const jourDe = (iso: string) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Indian/Mayotte" }).format(new Date(iso));
+    const aujourdHui = jourDe(new Date().toISOString());
+    const duJour = (c: { heureSouhaitee: string | null; creeLe: string }) => jourDe(c.heureSouhaitee ?? c.creeLe) >= aujourdHui;
+    const commandes = toutes.filter(duJour);
+    const enLivraison = toutesLivraisons.filter(duJour);
     const projeter = (liste: typeof commandes) =>
       liste.map((c) => ({
         id: c.id,

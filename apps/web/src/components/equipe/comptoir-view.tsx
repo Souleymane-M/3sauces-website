@@ -85,6 +85,12 @@ const MOTIFS_ANNULATION_EN_ATTENTE = [
  */
 export function ComptoirView({ profilId, nom, seuilAlerteMin }: { profilId: string; nom: string; seuilAlerteMin: number }) {
   const [commandes, setCommandes] = useState<CommandeCuisine[]>([]);
+  // Commandes d'hier et d'avant : mises à part, affichées seulement à la demande (demande du patron, 2026-12-08).
+  const [voirAnciennes, setVoirAnciennes] = useState(false);
+  const jourMayotteDe = (iso: string) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Indian/Mayotte" }).format(new Date(iso));
+  const estDuPasse = (c: CommandeCuisine) => jourMayotteDe(c.heureSouhaitee ?? c.creeLe) < jourMayotteDe(new Date().toISOString());
+  const commandesDuJour = commandes.filter((c) => !estDuPasse(c));
+  const commandesAnciennes = commandes.filter(estDuPasse);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState<string | null>(null);
   const [annulationEnAttente, setAnnulationEnAttente] = useState<string | null>(null);
@@ -439,8 +445,19 @@ export function ComptoirView({ profilId, nom, seuilAlerteMin }: { profilId: stri
         </button>
       </div>
       {erreur && <p className="mb-3 text-sm text-red-600">{erreur}</p>}
+      {commandesAnciennes.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setVoirAnciennes((v) => !v)}
+          aria-expanded={voirAnciennes}
+          className="mb-3 w-full rounded border-2 border-amber-500 bg-amber-50 px-3 py-2 text-left text-sm font-bold text-amber-900"
+        >
+          ⏳ {commandesAnciennes.length} commande{commandesAnciennes.length > 1 ? "s" : ""} d&apos;hier et d&apos;avant —{" "}
+          {voirAnciennes ? "masquer" : "afficher (en bas de la liste)"}
+        </button>
+      )}
       <div className="space-y-3">
-        {commandes.map((c) => {
+        {[...commandesDuJour, ...(voirAnciennes ? commandesAnciennes : [])].map((c) => {
           const minutesEtape = minutesDepuis(c.statutChangeLe ?? c.creeLe);
           const enRetard = c.statut === "pret" && minutesEtape >= seuilAlerteMin;
           const modifiable = STATUTS_MODIFIABLES.has(c.statut);

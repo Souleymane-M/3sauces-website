@@ -129,12 +129,14 @@ export async function listerCommandesActives(): Promise<CommandeCuisine[]> {
  */
 export async function compterCommandesActives(): Promise<number> {
   const supabase = createServiceSupabaseClient();
-  const { fin } = plageJourMayotteUtc(dateMayotteIso());
+  // Le badge de la caisse ne compte que le jour même : les anciennes commandes sont mises à part.
+  const { debut, fin } = plageJourMayotteUtc(dateMayotteIso());
   const { count, error } = await supabase
     .from("commandes")
     .select("id", { count: "exact", head: true })
     .not("statut", "in", `(${STATUTS_TERMINAUX.join(",")})`)
     .or("mode_paiement.neq.stripe,paiement_statut.eq.paye")
+    .gte("heure_souhaitee", debut.toISOString())
     .lt("heure_souhaitee", fin.toISOString());
   if (error) throw new Error(`Impossible de compter les commandes : ${error.message}`);
   return count ?? 0;

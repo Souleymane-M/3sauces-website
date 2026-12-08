@@ -23,7 +23,7 @@ const SELECT_TABLEAU_PUBLIC = "numero, statut, contenu, heure_souhaitee, created
 
 export async function listerTableauPublic(): Promise<CommandeTableauPublic[]> {
   const supabase = createServiceSupabaseClient();
-  const { fin } = plageJourMayotteUtc(dateMayotteIso());
+  const { debut, fin } = plageJourMayotteUtc(dateMayotteIso());
 
   // Même filtre que `listerCommandesActives` (actif, pas une commande à
   // l'avance, pas une commande Stripe pas encore payée) : le plateau public
@@ -33,6 +33,8 @@ export async function listerTableauPublic(): Promise<CommandeTableauPublic[]> {
     .select(SELECT_TABLEAU_PUBLIC)
     .not("statut", "in", `(${STATUTS_TERMINAUX.join(",")})`)
     .or("mode_paiement.neq.stripe,paiement_statut.eq.paye")
+    // Jamais les commandes d'hier : elles sont mises à part (demande du patron, 2026-12-08).
+    .gte("heure_souhaitee", debut.toISOString())
     .lt("heure_souhaitee", fin.toISOString())
     .order("heure_souhaitee", { ascending: true, nullsFirst: false })
     .order("created_at", { ascending: true });

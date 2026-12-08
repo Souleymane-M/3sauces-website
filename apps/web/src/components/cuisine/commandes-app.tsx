@@ -898,13 +898,23 @@ export function CommandesApp({ commandesInitiales, aVenirInitial, enLivraisonIni
   const enLivraisonFiltree = enLivraison.filter((l) => commandeCorrespond(recherche, l.numero, l.nom));
   const aVenirFiltre = aVenir.filter((c) => commandeCorrespond(recherche, c.numero, c.nom));
 
-  const enAttente = commandesFiltrees.filter((c) => c.statut === "en_attente");
-  const enPreparation = commandesFiltrees.filter((c) => c.statut === "en_preparation");
-  const prete = commandesFiltrees.filter((c) => c.statut === "pret");
+  // Les commandes d'hier et d'avant sont mises à part (demande du patron, 2026-12-08) : elles ne gênent plus le service, mais restent traitables.
+  const duJour = commandesFiltrees.filter((c) => !estAncienne(c.creeLe, c.heureSouhaitee));
+  const anciennes = commandesFiltrees.filter((c) => estAncienne(c.creeLe, c.heureSouhaitee));
+  const livraisonsDuJour = enLivraisonFiltree.filter((l) => !estAncienne(l.creeLe, l.heureSouhaitee));
+  const livraisonsAnciennes = enLivraisonFiltree.filter((l) => estAncienne(l.creeLe, l.heureSouhaitee));
+  const nbAnciennes = anciennes.length + livraisonsAnciennes.length;
+  const enAttente = duJour.filter((c) => c.statut === "en_attente");
+  const enPreparation = duJour.filter((c) => c.statut === "en_preparation");
+  const prete = duJour.filter((c) => c.statut === "pret");
   // Rappel : une commande sur place / à emporter « prête » depuis longtemps n'a sans doute pas été validée (« Client venu »),
   // donc son vrai mode de paiement (espèces ou carte) n'est pas enregistré.
   const aValider = commandes.filter(
-    (c) => c.canal !== "livraison" && c.statut === "pret" && minutesDepuis(c.statutChangeLe ?? c.creeLe) >= SEUIL_RAPPEL_VALIDATION_MIN
+    (c) =>
+      !estAncienne(c.creeLe, c.heureSouhaitee) &&
+      c.canal !== "livraison" &&
+      c.statut === "pret" &&
+      minutesDepuis(c.statutChangeLe ?? c.creeLe) >= SEUIL_RAPPEL_VALIDATION_MIN
   );
 
   return (
@@ -1004,12 +1014,35 @@ export function CommandesApp({ commandesInitiales, aVenirInitial, enLivraisonIni
             />
           ))}
         </Colonne>
-        <Colonne titre="En cours de livraison" count={enLivraisonFiltree.length}>
-          {enLivraisonFiltree.map((livraison) => (
+        <Colonne titre="En cours de livraison" count={livraisonsDuJour.length}>
+          {livraisonsDuJour.map((livraison) => (
             <CarteLivraisonEnCours key={livraison.id} livraison={livraison} resoudreLivraison={resoudreLivraison} />
           ))}
         </Colonne>
       </div>
+
+      {nbAnciennes > 0 && (
+        // Repliées par défaut ; une recherche par numéro ou nom les ouvre.
+        <details className="mt-8 rounded-xl border-2 border-amber-500 bg-amber-50 p-3" open={recherche.trim() ? true : undefined}>
+          <summary className="cursor-pointer text-lg font-bold text-amber-900">
+            ⏳ Commandes d&apos;hier et d&apos;avant : {nbAnciennes} à traiter
+          </summary>
+          <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {anciennes.map((commande) => (
+              <CarteCommande
+                key={commande.id}
+                commande={commande}
+                demanderChangement={demanderChangement}
+                demanderAnnulation={demanderAnnulation}
+                resoudreLivraison={resoudreLivraison}
+              />
+            ))}
+            {livraisonsAnciennes.map((livraison) => (
+              <CarteLivraisonEnCours key={livraison.id} livraison={livraison} resoudreLivraison={resoudreLivraison} />
+            ))}
+          </div>
+        </details>
+      )}
 
       {aVenirFiltre.length > 0 && (
         <div className="mt-8">
