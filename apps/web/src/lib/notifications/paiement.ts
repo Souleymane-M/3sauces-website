@@ -13,6 +13,7 @@ import { dateMayotteIso } from "@/lib/commande-publique/creneau";
 import { planAccesPourNouveauxActif } from "@/lib/commande-publique/plan-acces-nouveaux";
 import { estPremiereCommande } from "@/lib/parrainage";
 import { creerLienValidationEspace } from "@/lib/compte/compte";
+import { messageVacancesActif, VACANCES_PLAGE, VACANCES_TITRE } from "@/lib/commande-publique/vacances";
 import { envoyerEmail } from "./email";
 import { construireEmailClientHtml } from "./template";
 
@@ -133,6 +134,9 @@ export async function notifierCommandeRecue(commandeId: string, payeeEnLigne: bo
         ? `<p style="margin-top:20px;"><strong>🔒 Valide ton espace 3 Sauces</strong><br>Pour ta sécurité, on vérifie que c'est bien toi : ça protège tes points de fidélité. Tu retrouves aussi tes commandes et tu commandes plus vite la prochaine fois.</p>` +
           `<p><a href="${lienEspace}" style="display:inline-block;background:#8B2020;color:#ffffff;font-weight:bold;text-decoration:none;padding:12px 20px;border-radius:8px;">Valider mon espace</a></p>`
         : "";
+      const blocVacances = messageVacancesActif(dateMayotteIso())
+        ? `<p style="margin-top:20px;"><strong>🏖️ ${VACANCES_TITRE}</strong><br>${VACANCES_PLAGE}</p>`
+        : "";
       envois.push(
         envoyerEmail(
           client.email,
@@ -148,6 +152,7 @@ export async function notifierCommandeRecue(commandeId: string, payeeEnLigne: bo
               blocPoints +
               blocEspace +
               `<p>Pour être ${commande.canal === "livraison" ? "livré" : "servi"} à l'heure prévue, commande le plus tôt possible : plus tu commandes tôt, plus on est ponctuels.</p>` +
+              blocVacances +
               `<p>À très vite chez 3 Sauces !</p>` +
               blocPlan,
             "Retourner sur le site"

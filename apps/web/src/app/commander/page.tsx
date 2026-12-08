@@ -11,6 +11,7 @@ import {
 import { chargerParametresLivraisonPublics } from "@/lib/commande-publique/parametres";
 import { dateMayotteIso } from "@/lib/commande-publique/creneau";
 import { messageFermeture } from "@/lib/commande-publique/fermeture";
+import { messageVacancesActif, VACANCES_PLAGE, VACANCES_TITRE } from "@/lib/commande-publique/vacances";
 import { InscriptionInformation } from "@/components/commande-publique/inscription-information";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
 import { normaliserCodeParrainage, trouverParrain } from "@/lib/parrainage";
@@ -111,6 +112,12 @@ export default async function CommanderPage({ searchParams }: PageProps<"/comman
   return (
     <main className="min-h-screen bg-[#F5F0E8]">
       {enTete}
+      {messageVacancesActif(dateMayotteIso()) && (
+        <div className="bg-[#FFD23F] px-4 py-2.5 text-center text-[#0B2A3A]">
+          <p className="text-base font-extrabold">🏖️ {VACANCES_TITRE}</p>
+          <p className="text-sm font-semibold">{VACANCES_PLAGE}</p>
+        </div>
+      )}
       <CommandeNouvelleApp
         produits={produits}
         viandes={viandes}

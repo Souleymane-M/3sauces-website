@@ -1,4 +1,5 @@
 import { etatActivation, type EtatActivation } from "@/lib/fidelite/email-confirme";
+import { messageVacancesActif, VACANCES_TICKET } from "@/lib/commande-publique/vacances";
 import "server-only";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
 import type { LigneCommande } from "@/lib/caisse/types";
@@ -53,7 +54,13 @@ export async function construireCommandesPourImpression(
     ajouterQrCodesLivraison(supabase, commandes),
     chargerMessageDuMoment(),
   ]);
-  const messageDuMoment = messageMoment.actif && messageMoment.texte ? messageMoment.texte : messageTempsFort(dateMayotteIso());
+  // Priorité au message saisi par le patron, sinon l'annonce « ouverts pendant les vacances », sinon le temps fort du jour.
+  const messageDuMoment =
+    messageMoment.actif && messageMoment.texte
+      ? messageMoment.texte
+      : messageVacancesActif(dateMayotteIso())
+        ? VACANCES_TICKET
+        : messageTempsFort(dateMayotteIso());
 
   // Une livraison dont la ligne `livraisons` (donc le QR du livreur) n'existe pas encore est gardée pour le prochain
   // passage de l'imprimante : la commande est enregistrée quelques centièmes de seconde avant sa ligne de livraison,
