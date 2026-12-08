@@ -1746,20 +1746,54 @@ export function CommandeNouvelleApp({
       {paiementAnnule && (
         <div className="flex items-start justify-between gap-3 px-4 py-3 text-sm font-bold text-white" style={{ backgroundColor: "#8B2020" }} role="alert">
           <span>
-            Paiement non terminé : ta commande n&apos;est PAS validée.{panier.length > 0 ? " Ton panier est conservé." : ""} <b>Si ta banque pose problème, choisis de payer en espèces à la livraison (ou au comptoir) : c&apos;est le même prix.</b> Sinon, tu peux réessayer le paiement en ligne.
+            Paiement non terminé : ta commande n&apos;est PAS validée.
             {panier.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setPaiementAnnule(false);
-                  aller("panier");
-                }}
-                className="mt-3 block w-full rounded-lg bg-white px-4 py-3 text-center text-base font-extrabold text-[#8B2020]"
-              >
-                🛒 Retourner à mon panier
-              </button>
+              <>
+                {" "}Ton panier est conservé.
+                <span className="mt-2 block">
+                  1. Appuie sur « Reprendre ma commande »
+                  <br />
+                  2. Appuie sur « Commander »
+                  <br />
+                  {commandeAvance ? (
+                    <>3. Commande pour un autre jour : le paiement en ligne est obligatoire, réessaie (ou appelle-nous)</>
+                  ) : (
+                    <>
+                      3. Au paiement, choisis <u>Espèces</u> (même prix) ou réessaie en ligne
+                    </>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    aller("panier");
+                    window.setTimeout(() => document.getElementById("bouton-commander")?.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+                  }}
+                  className="mt-3 block w-full rounded-lg bg-white px-4 py-3.5 text-center text-lg font-extrabold text-[#8B2020]"
+                >
+                  🛒 Reprendre ma commande
+                </button>
+                <a href="tel:0639638178" className="mt-2 block w-full rounded-lg border-2 border-white px-4 py-3 text-center text-base font-extrabold text-white">
+                  📞 Appeler 3 Sauces
+                </a>
+              </>
             ) : (
-              <span className="mt-2 block">Ton panier n&apos;a pas pu être retrouvé : ajoute à nouveau tes plats, ou appelle-nous au 06 39 63 81 78.</span>
+              <>
+                <span className="mt-2 block">Ton panier n&apos;a pas pu être retrouvé : ajoute à nouveau tes plats, ou appelle-nous.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPaiementAnnule(false);
+                    ouvrirPlatsDuJour();
+                  }}
+                  className="mt-3 block w-full rounded-lg bg-white px-4 py-3.5 text-center text-lg font-extrabold text-[#8B2020]"
+                >
+                  🍽️ Refaire ma commande
+                </button>
+                <a href="tel:0639638178" className="mt-2 block w-full rounded-lg border-2 border-white px-4 py-3 text-center text-base font-extrabold text-white">
+                  📞 Appeler 3 Sauces
+                </a>
+              </>
             )}
           </span>
           <button type="button" onClick={() => setPaiementAnnule(false)} aria-label="Fermer ce message" className="shrink-0 text-lg leading-none">
@@ -2276,7 +2310,12 @@ export function CommandeNouvelleApp({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          {paiementAnnule && nbArticles > 0 && (
+            <p className="rounded-xl bg-[#FFD23F] px-4 py-3 text-center text-base font-extrabold text-[#0B2A3A]">
+              👇 Appuie sur « Commander », puis choisis ton mode de paiement
+            </p>
+          )}
+          <div id="bouton-commander" className="grid grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => aller("menu")}
