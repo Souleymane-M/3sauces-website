@@ -38,14 +38,7 @@ export const VISUELS_OFFRES: readonly VisuelOffre[] = [
     alt: "Aujourd'hui : un demi-poulet acheté, le 2ᵉ à -50 %. 1/2 poulet grillé, frites, salade et canette pour 13 €. Commande avant 12 h sur 3sauces.fr, quantité limitée.",
     produit: "1/2 poulet grillé",
   },
-  {
-    debut: "2026-11-30",
-    fin: "2026-12-12",
-    carre: "/offres/poulet-grille-carre.jpg",
-    paysage: "/offres/poulet-grille-paysage.jpg",
-    alt: "Nouveau : 1/2 poulet grillé, frites, salade et une canette pour 13 €. Quantité limitée, commande avant 12 h sur 3sauces.fr.",
-    produit: "1/2 poulet grillé",
-  },
+  // Le visuel permanent du poulet est remplacé (2026-12-08) par le bloc « Les plats du jour », construit à partir de la carte du jour.
 ];
 
 /** Visuel à afficher ce jour-là, à cette heure (minutes depuis minuit, heure de Mayotte). */

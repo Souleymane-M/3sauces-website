@@ -851,6 +851,13 @@ export function CommandeNouvelleApp({
     }
   }
 
+  /** Clic sur le bloc « Les plats du jour » : mode « Juste moi », onglet Plats du jour, et on descend jusqu'aux plats. */
+  function ouvrirPlatsDuJour() {
+    choisirMode("simple");
+    setOnglet("plats");
+    window.setTimeout(() => document.getElementById("onglets-menu")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+  }
+
   function ouvrirMenusDepuisVisuel() {
     if (visuelDuJour?.produit) ouvrirProduitOffre(visuelDuJour.produit, "plats");
     else ouvrirProduitOffre(NOM_PRODUIT_MENU_ETUDIANT, "tacos");
@@ -1611,6 +1618,13 @@ export function CommandeNouvelleApp({
       </div>
     ) : null;
 
+  // Plats du jour à la une : encore disponibles aujourd'hui, dans l'ordre voulu par le patron (poulet, poisson, … et le pilaou en dernier).
+  const rangPlat = (nom: string) => (/pilaou/i.test(nom) ? 9 : /poulet/i.test(nom) ? 0 : /poisson grill/i.test(nom) ? 1 : 2);
+  const platsALaUne = platsDuJour.filter((p) => p.stockJour !== 0 && !produitFerme(p)).sort((a, b) => rangPlat(a.nom) - rangPlat(b.nom));
+  const libelleJourALaUne = new Intl.DateTimeFormat("fr-FR", { timeZone: "Indian/Mayotte", weekday: "long", day: "numeric", month: "long" }).format(
+    new Date(`${aujourdHui}T12:00:00+03:00`)
+  );
+
   const messageTotalApayer =
     nbTamponsEffectif > 0
       ? `${nbTamponsEffectif * NB_TAMPONS_RECOMPENSE} points de fidélité : −${euros(nbTamponsEffectif * MONTANT_RECOMPENSE)}`
@@ -1745,6 +1759,44 @@ export function CommandeNouvelleApp({
         </div>
       )}
 
+      {/* Les plats du jour à la une (demande du patron, 2026-12-08) : toujours la carte du jour, sauf si une offre d'un jour a son propre visuel. */}
+      {!visuelDuJour && vue === "menu" && mode === null && platsALaUne.length > 0 && (
+        <div className="mx-auto max-w-lg px-4 pt-3">
+          <button
+            type="button"
+            onClick={() => {
+              suivreClic("visuel-plats-du-jour");
+              ouvrirPlatsDuJour();
+            }}
+            className="block w-full overflow-hidden rounded-2xl bg-[#FFF3D6] text-left shadow-md active:scale-[0.99]"
+          >
+            <span className="block px-4 pt-4 text-center text-3xl font-extrabold italic text-[#E4392F]">Les plats du jour</span>
+            <span className="block pb-2 text-center text-xs font-extrabold uppercase tracking-widest text-[#0B2A3A]">
+              {libelleJourALaUne} · quantité limitée
+            </span>
+            <span className="block space-y-2 px-3 pb-3">
+              {platsALaUne.map((p, i) => (
+                <span
+                  key={p.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border-l-8 bg-white px-3 py-2.5 shadow-sm"
+                  style={{ borderLeftColor: ["#E4392F", "#0E8FAD", "#1E9E6A", "#F29F05"][i % 4] }}
+                >
+                  <span className="min-w-0">
+                    <span className="block text-base font-extrabold leading-tight text-[#0B2A3A]">{p.nom.replace("1/2", "½").replace(/\s+/g, " ")}</span>
+                    {p.description && <span className="block text-xs font-semibold text-gray-600">{p.description}</span>}
+                    {p.commandeAvantHeure ? <span className="block text-xs font-extrabold text-[#E4392F]">Commande avant {p.commandeAvantHeure} h</span> : null}
+                  </span>
+                  <span className="shrink-0 rounded-full bg-[#FFD23F] px-3 py-1 text-base font-extrabold text-[#0B2A3A]">{euros(p.prix)}</span>
+                </span>
+              ))}
+            </span>
+            <span className="block py-3 text-center text-lg font-extrabold text-white" style={{ backgroundColor: ROUGE }}>
+              👉 Clique ici pour commander !
+            </span>
+          </button>
+        </div>
+      )}
+
       {visuelDuJour && vue === "menu" && mode === null ? (
         <div className="mx-auto flex max-w-3xl justify-center px-4 pt-3">
           {/* Un clic sur le visuel ouvre directement la composition du Menu Étudiant. */}
@@ -1870,7 +1922,7 @@ export function CommandeNouvelleApp({
               </div>
             </div>
           )}
-          <div className="border-b border-gray-300 bg-[#F5F0E8]/95 backdrop-blur">
+          <div id="onglets-menu" className="border-b border-gray-300 bg-[#F5F0E8]/95 backdrop-blur">
             {/* Tous les onglets visibles d'un coup, à largeur égale (le titre passe sur 2 lignes si besoin) : plus de défilement caché sur téléphone. */}
             <div className="mx-auto grid max-w-lg gap-1.5 px-3 py-2" style={{ gridTemplateColumns: `repeat(${Math.max(onglets.length, 1)}, minmax(0, 1fr))` }}>
               {onglets.map((o) => (
