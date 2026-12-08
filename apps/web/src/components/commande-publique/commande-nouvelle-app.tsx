@@ -2617,31 +2617,52 @@ export function CommandeNouvelleApp({
 
           {/* 4. Paiement */}
           <section className="space-y-2 rounded-xl border border-gray-300 bg-white p-4">
-            <h3 className="text-base font-extrabold text-gray-900">4. Paiement</h3>
+            <h3 className="text-base font-extrabold text-gray-900">4. Comment veux-tu payer ?</h3>
             {commandeAvance ? (
               <p className="rounded-lg bg-amber-100 p-3 text-sm font-semibold text-amber-950">
                 Commande à l&apos;avance : le paiement en ligne est requis pour confirmer ta réservation.
               </p>
             ) : (
-              <div className="grid grid-cols-1 gap-2">
-                {(
-                  [
-                    ["especes", canal === "livraison" ? "Espèces à la livraison" : "Espèces au retrait"],
-                    ["cb", canal === "livraison" ? "Carte à la livraison" : "Carte au comptoir (terminal)"],
-                    ["stripe", "Payer en ligne (carte)"],
-                  ] as const
-                ).map(([valeur, libelle]) => (
-                  <button
-                    key={valeur}
-                    type="button"
-                    onClick={() => setModePaiement(valeur)}
-                    className={`rounded-lg border-2 px-3 py-3 text-left text-base font-bold ${
-                      modePaiement === valeur ? "border-[#8B2020] bg-[#8B2020] text-white" : "border-gray-400 bg-white text-gray-900"
-                    }`}
-                  >
-                    {libelle}
-                  </button>
-                ))}
+              // Choix présentés selon le MOMENT où l'on paie (demande du patron, 2026-12-08 : « compréhensible de suite »).
+              <div className="space-y-3">
+                <p className="text-sm font-extrabold text-gray-900">
+                  {canal === "livraison" ? "🛵 Je paie au livreur" : canal === "sur_place" ? "🍽️ Je paie au restaurant" : "🛍️ Je paie quand je viens chercher"}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      ["especes", "💵", "Espèces"],
+                      ["cb", "💳", "Carte"],
+                    ] as const
+                  ).map(([valeur, icone, libelle]) => (
+                    <button
+                      key={valeur}
+                      type="button"
+                      onClick={() => setModePaiement(valeur)}
+                      aria-pressed={modePaiement === valeur}
+                      className={`rounded-xl border-2 px-2 py-4 text-center ${
+                        modePaiement === valeur ? "border-[#8B2020] bg-[#8B2020] text-white" : "border-gray-400 bg-white text-gray-900"
+                      }`}
+                    >
+                      <span className="block text-3xl leading-none" aria-hidden="true">{icone}</span>
+                      <span className="mt-1.5 block text-lg font-extrabold">
+                        {modePaiement === valeur ? "✓ " : ""}
+                        {libelle}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <p className="border-t border-gray-300 pt-3 text-sm font-extrabold text-gray-900">📱 Ou je paie tout de suite</p>
+                <button
+                  type="button"
+                  onClick={() => setModePaiement("stripe")}
+                  aria-pressed={modePaiement === "stripe"}
+                  className={`w-full rounded-xl border-2 px-3 py-3.5 text-center text-lg font-extrabold ${
+                    modePaiement === "stripe" ? "border-[#8B2020] bg-[#8B2020] text-white" : "border-gray-400 bg-white text-gray-900"
+                  }`}
+                >
+                  {modePaiement === "stripe" ? "✓ " : "🔒 "}Par carte, ici sur le site
+                </button>
               </div>
             )}
             {!commandeAvance && (
