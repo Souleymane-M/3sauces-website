@@ -1889,7 +1889,7 @@ export function CommandeNouvelleApp({
         </div>
       ) : offreCanetteActive(aujourdHui) ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
-          🎁 Jusqu&apos;au {LIBELLE_FIN_OFFRE_CANETTE}, sur 3sauces.fr : 1 CANETTE OFFERTE par tranche de 10 € payés
+          🎁 Jusqu&apos;au {LIBELLE_FIN_OFFRE_CANETTE}, sur 3sauces.fr : 1 CANETTE OFFERTE par tranche de 10 € payés{regleBoissonIncluseActive(aujourdHui) ? " (hors plats avec boisson incluse)" : ""}
         </div>
       ) : (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: VERT }}>
