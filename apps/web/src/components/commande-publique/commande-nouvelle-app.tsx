@@ -1903,7 +1903,7 @@ export function CommandeNouvelleApp({
               suivreClic("visuel-plats-du-jour");
               ouvrirPlatsDuJour();
             }}
-            className="block w-full overflow-hidden rounded-2xl bg-[#FFF3D6] text-left shadow-md active:scale-[0.99]"
+            className="block w-full overflow-hidden rounded-2xl bg-[#CDEAF0] text-left shadow-md active:scale-[0.99]"
           >
             <span className="block px-4 pt-4 text-center text-3xl font-extrabold italic text-[#E4392F]">Les plats du jour</span>
             <span className="block pb-2 text-center text-xs font-extrabold uppercase tracking-widest text-[#0B2A3A]">
