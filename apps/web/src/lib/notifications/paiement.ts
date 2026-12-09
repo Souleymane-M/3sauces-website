@@ -16,6 +16,7 @@ import { creerLienValidationEspace } from "@/lib/compte/compte";
 import { messageVacancesActif, VACANCES_PLAGE, VACANCES_TITRE } from "@/lib/commande-publique/vacances";
 import { envoyerEmail } from "./email";
 import { construireEmailClientHtml } from "./template";
+import { construireEmailPaiementNonPasse } from "./paiement-non-passe";
 
 /**
  * Points de fidélité de la commande, pour le message « commande reçue » ou « paiement confirmé ». Règle du restaurant : les points
@@ -220,7 +221,7 @@ export async function notifierCommandeAnnulee(commandeId: string, motif: string 
   const supabase = createServiceSupabaseClient();
   const { data: commande, error } = await supabase
     .from("commandes")
-    .select("numero, montant, contenu, nom_livraison, client_telephone, paiement_statut, mode_paiement")
+    .select("numero, montant, contenu, nom_livraison, prenom, client_telephone, paiement_statut, mode_paiement, created_at")
     .eq("id", commandeId)
     .maybeSingle();
 
@@ -244,7 +245,30 @@ export async function notifierCommandeAnnulee(commandeId: string, motif: string 
       .eq("telephone", commande.client_telephone)
       .maybeSingle();
 
-    if (client?.email) {
+    const paiementNonPasse = commande.mode_paiement === "stripe" && !dejaPayee;
+    // Il a déjà recommandé depuis (payé autrement ou en ligne) : surtout ne pas lui écrire que « sa commande n'est pas validée ».
+    const { data: recommandee } = paiementNonPasse
+      ? await supabase
+          .from("commandes")
+          .select("id")
+          .eq("client_telephone", commande.client_telephone)
+          .gt("created_at", commande.created_at)
+          .neq("statut", "annulee")
+          .or("mode_paiement.neq.stripe,paiement_statut.eq.paye")
+          .limit(1)
+      : { data: null };
+
+    if (client?.email && paiementNonPasse && !recommandee?.length) {
+      // Paiement par carte jamais passé : message clair avec un bouton pour refaire la commande, au lieu d'une « annulation ».
+      const nonPaye = construireEmailPaiementNonPasse({
+        id: commandeId,
+        numero: commande.numero,
+        prenom: commande.prenom,
+        resume: lignes.filter((l) => !/offert/i.test(l.nom)).map((l) => `${l.quantite}x ${nomSansMultiplicateur(l.nom)}`).join(", ") || "—",
+        montant: montantAffiche.replace(".", ","),
+      });
+      envois.push(envoyerEmail(client.email, nonPaye.sujet, nonPaye.html, emailRestaurant ?? undefined));
+    } else if (client?.email && !paiementNonPasse) {
       envois.push(
         envoyerEmail(
           client.email,

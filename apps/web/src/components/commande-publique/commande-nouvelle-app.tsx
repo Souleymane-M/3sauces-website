@@ -64,7 +64,7 @@ import { piecesParPaquet, nomSansMultiplicateur } from "@/lib/pieces-produit";
 import { SEUIL_MINIMUM_PLAT } from "@/lib/plats";
 import { normaliserTelephone } from "@/lib/telephone";
 import { normaliserEmail } from "@/lib/email";
-import type { LigneRecommandee } from "@/lib/compte/recommander";
+import type { CommandeARecommander } from "@/lib/compte/recommander";
 
 interface LignePanierPublique {
   id: string;
@@ -102,7 +102,7 @@ interface CommandeNouvelleAppProps {
   /** Parrain qui a invité ce visiteur (lien `?parrain=CODE`), déjà vérifié côté serveur ; null = aucun. */
   parrain?: { code: string; prenom: string | null } | null;
   /** Commande déjà passée par le client connecté, à remettre dans le panier (espace client : « Recommander la même chose »). */
-  recommande?: { numero: number; lignes: LigneRecommandee[] } | null;
+  recommande?: CommandeARecommander | null;
   /** Client connecté à son espace : ses coordonnées préremplissent la commande (téléphone, prénom, nom, e-mail confirmé). */
   profilConnecte?: { telephone: string; prenom: string; nom: string; email: string } | null;
 }
@@ -119,6 +119,14 @@ const CLE_PANIER = "3sauces_nouvelle_commande_panier";
 /** Copie du panier gardée juste avant la page de paiement : au retour (autre onglet, appli de la banque…), le panier de l'onglet peut être vide. */
 const CLE_PANIER_PAIEMENT = "3sauces_panier_avant_paiement";
 const DUREE_PANIER_PAIEMENT_MS = 2 * 60 * 60 * 1000;
+/** Choix de la commande gardés avant de partir payer. */
+interface ChoixAvantPaiement {
+  canal: CanalPublic | null;
+  lieuId: string;
+  precision: string;
+  email: string;
+  canettesOffertes: string[];
+}
 /** Identité mémorisée sur l'appareil (jamais envoyée ailleurs que dans la commande). */
 const CLE_IDENTITE = "3sauces_identite_client";
 
@@ -261,6 +269,7 @@ export function CommandeNouvelleApp({
   const [cadeauSauces, setCadeauSauces] = useState<string[]>([]);
 
   const [pretPourPersistance, setPretPourPersistance] = useState(false);
+  const [choixARetrouver, setChoixARetrouver] = useState<ChoixAvantPaiement | null>(null);
   const [nom, setNom] = useState("");
   const [prenom, setPrenom] = useState("");
   const [email, setEmail] = useState("");
@@ -295,8 +304,12 @@ export function CommandeNouvelleApp({
           if (typeof etat.platActif === "number") setPlatActif(etat.platActif);
           if (Array.isArray(etat.nomsPlats) && etat.nomsPlats.length > 0) setNomsPlats(etat.nomsPlats);
           if (Array.isArray(etat.boissonOfferteSaveurs)) setBoissonOfferteSaveurs(etat.boissonOfferteSaveurs);
-          // Au retour du paiement, le client arrive directement sur son panier.
-          if (retourPaiement && Array.isArray(etat.panier) && etat.panier.length > 0) setVue("panier");
+          // Au retour du paiement, le client arrive directement sur la validation, ses choix retrouvés.
+          if (retourPaiement && Array.isArray(etat.panier) && etat.panier.length > 0) {
+            const copie = JSON.parse(localStorage.getItem(CLE_PANIER_PAIEMENT) ?? "null") as { quand?: number; choix?: ChoixAvantPaiement } | null;
+            if (copie?.choix && Date.now() - (copie.quand ?? 0) < DUREE_PANIER_PAIEMENT_MS) setChoixARetrouver(copie.choix);
+            setVue("validation");
+          }
         }
       } catch {
         // sessionStorage indisponible ou corrompu : on repart d'un panier vide.
@@ -332,6 +345,7 @@ export function CommandeNouvelleApp({
   // Re-commande depuis l'espace client : l'ancienne commande remplace le panier, avec la carte, les prix et les stocks d'aujourd'hui.
   const [avisRecommande, setAvisRecommande] = useState<string | null>(null);
   const recommandeAppliquee = useRef(false);
+  const [articlesRetires, setArticlesRetires] = useState("");
   useEffect(() => {
     if (!pretPourPersistance || !recommande || recommandeAppliquee.current) return;
     recommandeAppliquee.current = true;
@@ -368,6 +382,11 @@ export function CommandeNouvelleApp({
     setMode(dernierPlat > 0 ? "groupee" : "simple");
     setNomsPlats(Array.from({ length: dernierPlat + 1 }, () => ""));
     setPlatActif(0);
+    // Paiement non passé : pas de panier à retoucher ni de bandeau, la reprise (plus bas) mène droit au paiement.
+    if (recommande.reprise && lignes.length > 0) {
+      if (retirees.length > 0) setArticlesRetires(retirees.join(", "));
+      return;
+    }
     if (lignes.length > 0) setVue("panier");
     const prefixe = `Ta commande #${String(recommande.numero).padStart(4, "0")} est dans ton panier, aux prix d'aujourd'hui. Change ce que tu veux avant de valider.`;
     setAvisRecommande(
@@ -468,6 +487,25 @@ export function CommandeNouvelleApp({
     }
   }, []);
   const [pulse, setPulse] = useState(false);
+
+  /** Remet la commande telle qu'elle était : mode de retrait, lieu, canettes, et « dès que possible ». */
+  function appliquerChoix(choix: ChoixAvantPaiement) {
+    if (choix.canal && (choix.canal !== "livraison" || livraisonPossible)) {
+      setCanal(choix.canal);
+      if (choix.canal === "livraison" && choix.lieuId) {
+        setLieuId(choix.lieuId);
+        setAdresse(choix.precision);
+      }
+    }
+    if (choix.email) setEmail(choix.email);
+    if (choix.canettesOffertes.length > 0) setCanetteOfferteSaveurs(choix.canettesOffertes);
+    setQuand("asap");
+    if (dateCommande !== aujourdHui) setModePaiement("stripe");
+  }
+
+  function allerAuPaiement() {
+    window.setTimeout(() => document.getElementById("paiement")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+  }
   // Commande groupée : plat choisi par le client pour les ajouts du bloc « Et avec ça ? » (jamais déduit).
   const [platEtAvecCa, setPlatEtAvecCa] = useState<number | null>(null);
 
@@ -653,6 +691,34 @@ export function CommandeNouvelleApp({
   const minimumLieu = minimumLivraison(lieu, parametres.minimumCommande);
   const minimumAtteint = totalApresTampons >= minimumLieu;
   const montantAPayer = totalApresTampons;
+
+  useEffect(() => {
+    if (!choixARetrouver) return;
+    queueMicrotask(() => {
+      appliquerChoix(choixARetrouver);
+      setChoixARetrouver(null);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [choixARetrouver]);
+
+  // Arrivée par le bouton de l'e-mail « paiement non passé » : tout est rempli, on descend au choix du paiement.
+  const repriseAppliquee = useRef(false);
+  useEffect(() => {
+    const reprise = recommande?.reprise;
+    if (!pretPourPersistance || !reprise || repriseAppliquee.current) return;
+    repriseAppliquee.current = true;
+    queueMicrotask(() => {
+      setTelephone(reprise.telephone);
+      setPrenom(reprise.prenom);
+      setNom(reprise.nom);
+      appliquerChoix(reprise);
+      setVue("validation");
+      allerAuPaiement();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pretPourPersistance, recommande]);
+
+  const paiementARefaire = paiementAnnule || !!recommande?.reprise;
   // Boisson 2 L offerte : calculée sur le montant que le client PAIE RÉELLEMENT (après ses points de fidélité), comme toutes les offres.
   const palierGroupeReel = palierGroupeActif(nbArticles, montantAPayer);
   const nbBoissonsOffertes = nombreBoissonsOffertes(nbArticles, montantAPayer);
@@ -1147,7 +1213,11 @@ export function CommandeNouvelleApp({
         try {
           localStorage.setItem(
             CLE_PANIER_PAIEMENT,
-            JSON.stringify({ quand: Date.now(), etat: { panier, boissonOfferteSaveurs, mode, platActif, nomsPlats } })
+            JSON.stringify({
+              quand: Date.now(),
+              etat: { panier, boissonOfferteSaveurs, mode, platActif, nomsPlats },
+              choix: { canal, lieuId, precision: adresse, email, canettesOffertes: canetteOfferteSaveurs },
+            })
           );
         } catch {
           // Stockage indisponible : le panier de l'onglet reste la seule copie.
@@ -1750,29 +1820,15 @@ export function CommandeNouvelleApp({
             Paiement non terminé : ta commande n&apos;est PAS validée.
             {panier.length > 0 ? (
               <>
-                {" "}Ton panier est conservé.
-                <span className="mt-2 block">
-                  1. Appuie sur « Reprendre ma commande »
-                  <br />
-                  2. Appuie sur « Commander »
-                  <br />
-                  {commandeAvance ? (
-                    <>3. Commande pour un autre jour : le paiement en ligne est obligatoire, réessaie (ou appelle-nous)</>
-                  ) : (
-                    <>
-                      3. Au paiement, choisis <u>Espèces</u> (même prix) ou réessaie en ligne
-                    </>
-                  )}
-                </span>
                 <button
                   type="button"
                   onClick={() => {
-                    aller("panier");
-                    window.setTimeout(() => document.getElementById("bouton-commander")?.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+                    if (vue !== "validation") aller("validation");
+                    allerAuPaiement();
                   }}
                   className="mt-3 block w-full rounded-lg bg-white px-4 py-3.5 text-center text-lg font-extrabold text-[#8B2020]"
                 >
-                  🛒 Reprendre ma commande
+                  {commandeAvance ? "💳 Réessayer le paiement" : "💳 Choisir un autre moyen de paiement"}
                 </button>
                 <a href="tel:0639638178" className="mt-2 block w-full rounded-lg border-2 border-white px-4 py-3 text-center text-base font-extrabold text-white">
                   📞 Appeler 3 Sauces
@@ -2636,7 +2692,15 @@ export function CommandeNouvelleApp({
           {blocChoixCanette}
 
           {/* 4. Paiement */}
-          <section className="space-y-2 rounded-xl border border-gray-300 bg-white p-4">
+          <section id="paiement" className="space-y-2 rounded-xl border border-gray-300 bg-white p-4">
+            {paiementARefaire && (
+              <p className="rounded-xl bg-[#FFD23F] px-4 py-3 text-base font-extrabold text-[#0B2A3A]">
+                {commandeAvance
+                  ? "Ton paiement par carte n'est pas passé. Réessaie, ou appelle-nous au 06 39 63 81 78."
+                  : "Ton paiement par carte n'est pas passé. Choisis un autre moyen de paiement, puis valide."}
+                {articlesRetires && <span className="mt-1 block text-sm">Plus disponible aujourd&apos;hui : {articlesRetires}.</span>}
+              </p>
+            )}
             <h3 className="text-base font-extrabold text-gray-900">4. Comment veux-tu payer ?</h3>
             {commandeAvance ? (
               <p className="rounded-lg bg-amber-100 p-3 text-sm font-semibold text-amber-950">
@@ -2685,7 +2749,7 @@ export function CommandeNouvelleApp({
                 </button>
               </div>
             )}
-            {!commandeAvance && (
+            {!commandeAvance && !paiementARefaire && (
               <p className="rounded-lg bg-sky-50 p-3 text-sm font-semibold text-sky-950">
                 ℹ️ Ta carte est refusée ou bloquée ? Certaines banques ont des difficultés en ce moment. Dans ce cas, choisis de <b>payer en espèces</b> à la livraison (ou au comptoir) : ta commande reste la même.
               </p>
