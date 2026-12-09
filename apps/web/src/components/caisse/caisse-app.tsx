@@ -16,7 +16,7 @@ import {
   NOM_PRODUIT_SAUCE_SUPPLEMENTAIRE,
   MONTANT_REDUCTION_SANS_BOISSON,
   saveursFormule,
-  ajustementBoissonFormule,
+  ajustementBoissonFormule, ligneAvecBoissonIncluse,
   boissonObligatoire,
   MONTANT_SUPPLEMENT_SALADE_ET_BOISSON,
   MONTANT_OIGNONS_FRITS,
@@ -985,12 +985,14 @@ export function CaisseApp({
   const maxTamponsUtilisables = Math.min(clientInfo?.tamponsDisponibles ?? 0, Math.floor(total / MONTANT_RECOMPENSE));
   const nbTamponsEffectif = Math.min(nbTamponsAUtiliser, maxTamponsUtilisables);
   // Canette offerte (offre en cours, comme sur le site) : une par tranche de 10 € PAYÉS, jamais si des points de fidélité sont utilisés.
+  // Dès le 14/12/2026 : un plat, snack ou menu avec boisson déjà incluse exclut la canette offerte (règle du patron).
+  const boissonDejaIncluse = panierActuel.some((l) => ligneAvecBoissonIncluse(l.produit, l.boissonIncluse, l.sansBoisson));
   const nbCanettesOffertes =
     nbTamponsEffectif > 0
       ? 0
       : commandeExistante?.commandePar === null
-        ? nombreCanettesOffertes(montantNetPourOffres, dateCommande)
-        : nombreCanettesOffertesComptoir(montantNetPourOffres, dateCommande);
+        ? nombreCanettesOffertes(montantNetPourOffres, dateCommande, boissonDejaIncluse)
+        : nombreCanettesOffertesComptoir(montantNetPourOffres, dateCommande, boissonDejaIncluse);
   const canettesOffertesAChoisir =
     nbCanettesOffertes > 0 ? Math.max(0, nbCanettesOffertes - canetteOfferteSaveurs.slice(0, nbCanettesOffertes).filter(Boolean).length) : 0;
   // Objectif le plus proche à pousser au client : prochain point de fidélité ou prochaine boisson 2 L offerte.

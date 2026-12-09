@@ -23,7 +23,7 @@ import {
   MONTANT_SUPPLEMENT_SALADE_ET_BOISSON,
   MONTANT_OIGNONS_FRITS,
   supplementBoissonFormule,
-  ajustementBoissonFormule,
+  ajustementBoissonFormule, ligneAvecBoissonIncluse,
   boissonObligatoire,
   saveursFormule,
 } from "@/lib/commande-publique/types";
@@ -53,7 +53,7 @@ import { nombrePairesPoulet, offrePoulet2eActive, remiseUnitairePoulet2e } from 
 import { LIBELLE_SNACKS_2E, estSnack2e, nombrePairesSnack, offreSnack2eActive, remiseUnitaireSnack2e } from "@/lib/commande-publique/offre-snack-2e";
 import { MENUS_POUR_UN_OFFERT, REDUCTION_MENU_OFFERT, nombreMenusOfferts, offreMenuEtudiantOuverte } from "@/lib/commande-publique/offre-menu-etudiant";
 import { visuelOffreDuJour } from "@/lib/commande-publique/visuels-offres";
-import { LIBELLE_FIN_OFFRE_CANETTE, MONTANT_PAR_CANETTE_OFFERTE, nombreCanettesOffertes, offreCanetteActive, TAUX_POINTS_AVEC_CANETTE } from "@/lib/commande-publique/offre-canette";
+import { LIBELLE_FIN_OFFRE_CANETTE, MONTANT_PAR_CANETTE_OFFERTE, nombreCanettesOffertes, offreCanetteActive, regleBoissonIncluseActive, TAUX_POINTS_AVEC_CANETTE } from "@/lib/commande-publique/offre-canette";
 import { nombreBoxOffertes, NB_SAUCES_CADEAU, offreCadeauActive, SEUIL_OFFRE_CADEAU } from "@/lib/commande-publique/offre-cadeau";
 import { CLE_SOURCE_CAMPAGNE, DUREE_SOURCE_CAMPAGNE_MS, normaliserSourceCampagne } from "@/lib/campagne";
 import { MessageErreur } from "@/components/message-erreur";
@@ -727,7 +727,9 @@ export function CommandeNouvelleApp({
       ? Math.max(0, nbBoissonsOffertes - boissonOfferteSaveurs.slice(0, nbBoissonsOffertes).filter(Boolean).length)
       : 0;
   // Offre du jour : 1 canette offerte par tranche de 10 € PAYÉS (après points de fidélité), commandes servies le jour de l'offre.
-  const nbCanettesOffertes = offreSpecialeActive || nbTamponsEffectif > 0 ? 0 : nombreCanettesOffertes(montantAPayer, dateCommande);
+  // Dès le 14/12/2026 : un plat, snack ou menu avec boisson déjà incluse exclut la canette offerte (même à 10 € et plus).
+  const boissonDejaIncluse = regleBoissonIncluseActive(dateCommande) && panier.some((l) => ligneAvecBoissonIncluse(l.produit, l.boissonIncluse, l.sansBoisson));
+  const nbCanettesOffertes = offreSpecialeActive || nbTamponsEffectif > 0 ? 0 : nombreCanettesOffertes(montantAPayer, dateCommande, boissonDejaIncluse);
   // Avec une canette offerte, 20 € payés = 1 point de fidélité (la moitié du montant compte, comme sur le serveur).
   const tauxPoints = nbCanettesOffertes > 0 ? TAUX_POINTS_AVEC_CANETTE : 1;
   // Offre du jour : 3 ailes + frites + 2 sauces offertes dès 20 € payés (commandes servies le jour de l'offre).
@@ -1681,7 +1683,8 @@ export function CommandeNouvelleApp({
   // Bandeau « plus que X € » (demande du patron, 2026-12-07) : à 2,50 € ou moins d'une canette offerte (puis d'un point de fidélité quand
   // l'offre canette est finie), avec des ajouts en un clic. Jamais avec des points utilisés ni une offre spéciale : elles ne se cumulent pas.
   const resteSeuil = offreCanetteJour ? MONTANT_PAR_CANETTE_OFFERTE - (montantAPayer % MONTANT_PAR_CANETTE_OFFERTE) : resteProchainPoint;
-  const bandeauSeuilActif = montantAPayer > 0 && nbTamponsEffectif === 0 && !offreSpecialeActive && resteSeuil > 0.001 && resteSeuil <= 2.5;
+  const bandeauSeuilActif =
+    montantAPayer > 0 && nbTamponsEffectif === 0 && !offreSpecialeActive && !(offreCanetteJour && boissonDejaIncluse) && resteSeuil > 0.001 && resteSeuil <= 2.5;
   const articlesSeuil = bandeauSeuilActif
     ? ["Patate douce", "Frites", "Jimbi", "Manioc", "Ailes de poulet", "Salade"]
         .map((debut) => produits.find((p) => p.nom.startsWith(debut) && p.nbSaveursMax === 0 && p.nbViandesMax === 0 && p.stockJour !== 0 && p.prix >= resteSeuil - 0.001))
@@ -2325,7 +2328,12 @@ export function CommandeNouvelleApp({
                   Tu utilises tes points de fidélité : pas de canette offerte sur cette commande (offres non cumulables).
                 </p>
               )}
-              {offreCanetteJour && nbTamponsEffectif === 0 && (
+              {offreCanetteJour && nbTamponsEffectif === 0 && boissonDejaIncluse && (
+                <p className="mb-1 text-sm font-extrabold" style={{ color: "#1F3A5F" }}>
+                  Ton panier comprend déjà une boisson : pas de canette offerte en plus (offres non cumulables).
+                </p>
+              )}
+              {offreCanetteJour && nbTamponsEffectif === 0 && !boissonDejaIncluse && (
                 <p className="mb-1 text-sm font-extrabold" style={{ color: nbCanettesOffertes > 0 ? VERT : "#1F3A5F" }}>
                   {nbCanettesOffertes > 0
                     ? `🎁 Bravo : ${nbCanettesOffertes > 1 ? `${nbCanettesOffertes} canettes OFFERTES` : "1 canette OFFERTE"} avec cette commande ! Plus que ${euros(MONTANT_PAR_CANETTE_OFFERTE - (montantAPayer % MONTANT_PAR_CANETTE_OFFERTE))} pour la suivante.`

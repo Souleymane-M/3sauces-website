@@ -81,6 +81,22 @@ export function boissonObligatoire(nom: string): boolean {
   return nom === NOM_PRODUIT_MENU_ETUDIANT || nom === NOM_PRODUIT_FORMULE_POULET;
 }
 
+/**
+ * Cette ligne apporte-t-elle une boisson déjà incluse dans son prix ? Menu Étudiant et ½ poulet : toujours. Plat du jour à boisson incluse :
+ * sauf « sans boisson ». Tacos / Barquette / Bowl et plats « salade ou boisson » : seulement si le client a ajouté sa boisson (prix de carte SANS boisson).
+ * Sert à refuser la canette offerte (offre « 1 canette par tranche de 10 € ») sur une commande qui contient déjà une boisson incluse.
+ */
+export function ligneAvecBoissonIncluse(
+  produit: { categorie: string; canetteIncluse: boolean; nom: string },
+  boissonIncluse: string | null | undefined,
+  sansBoisson: boolean | null | undefined
+): boolean {
+  if (sansBoisson === true) return false;
+  if (boissonObligatoire(produit.nom)) return true;
+  if (produit.categorie === "plat_du_jour" && produit.canetteIncluse) return true;
+  return typeof boissonIncluse === "string" && boissonIncluse !== "";
+}
+
 export function ajustementBoissonFormule(
   produit: { categorie: string; canetteIncluse: boolean; nom: string },
   sansBoisson: boolean,

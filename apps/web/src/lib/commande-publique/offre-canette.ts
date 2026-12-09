@@ -26,6 +26,17 @@ export function offreCanetteActive(dateService: string): boolean {
   return JOURS_OFFRE_CANETTE.includes(dateService);
 }
 
+/**
+ * Règle du lundi 14/12/2026 (demande du patron) : une commande qui contient une ligne avec une boisson RÉELLEMENT incluse (Menu Étudiant, ½ poulet,
+ * plat du jour avec boisson, ou snack / plat auquel le client a ajouté sa boisson ; voir `ligneAvecBoissonIncluse`) ne donne PAS de canette offerte, même si le panier atteint 10 € (offres non cumulables).
+ * Les offres à prix réduit (menu offert, 2ᵉ à -50 %) et les points de fidélité utilisés l'excluent déjà.
+ */
+export const DEBUT_REGLE_BOISSON_INCLUSE = "2026-12-14";
+
+export function regleBoissonIncluseActive(dateService: string): boolean {
+  return dateService >= DEBUT_REGLE_BOISSON_INCLUSE;
+}
+
 /** Au comptoir (caisse), l'offre ne démarre qu'avec les vacances : 12/12/2026, jusqu'au 11/01/2027 (le site l'a déjà depuis le 25/11). */
 export const DEBUT_OFFRE_CANETTE_COMPTOIR = "2026-12-12";
 
@@ -34,13 +45,15 @@ export function offreCanetteComptoirActive(dateService: string): boolean {
 }
 
 /** Canettes offertes d'une commande de la caisse : même règle que le site, mais seulement à partir du début des vacances. */
-export function nombreCanettesOffertesComptoir(montantPaye: number, dateService: string): number {
+export function nombreCanettesOffertesComptoir(montantPaye: number, dateService: string, boissonDejaIncluse = false): number {
   if (!offreCanetteComptoirActive(dateService)) return 0;
+  if (boissonDejaIncluse && regleBoissonIncluseActive(dateService)) return 0;
   return Math.floor(montantPaye / MONTANT_PAR_CANETTE_OFFERTE);
 }
 
 /** Une canette par tranche de 10 € complète : 10 € → 1, 19,90 € → 1, 20 € → 2. */
-export function nombreCanettesOffertes(montantPaye: number, dateService: string): number {
+export function nombreCanettesOffertes(montantPaye: number, dateService: string, boissonDejaIncluse = false): number {
   if (!offreCanetteActive(dateService)) return 0;
+  if (boissonDejaIncluse && regleBoissonIncluseActive(dateService)) return 0;
   return Math.floor(montantPaye / MONTANT_PAR_CANETTE_OFFERTE);
 }

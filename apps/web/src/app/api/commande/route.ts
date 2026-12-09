@@ -27,7 +27,7 @@ import {
   NOM_PRODUIT_VIANDE_SUPPLEMENTAIRE,
   NOM_PRODUIT_SAUCE_SUPPLEMENTAIRE,
   MONTANT_OIGNONS_FRITS,
-  ajustementBoissonFormule,
+  ajustementBoissonFormule, ligneAvecBoissonIncluse,
   NOM_EAU_FORMULE_PLAT,
   MONTANT_SUPPLEMENT_SALADE_ET_BOISSON,
   NOM_PRODUIT_MENU_ETUDIANT,
@@ -934,7 +934,12 @@ export async function POST(request: Request) {
 
   // Offre du jour : une canette offerte par tranche de 10 € d'achats sur le montant réellement payé (après points de fidélité / remise), pour les commandes servies le jour de l'offre — site uniquement, cf. offre-canette.ts.
   // Menu étudiant offert ou points de fidélité utilisés : pas de canette offerte (les offres ne se cumulent pas).
-  const nbCanettesOffertes = offreSpeciale || tamponsUtilises > 0 ? 0 : nombreCanettesOffertes(montantFinal, dateCommande);
+  // Dès le 14/12/2026 : un plat/snack/menu avec boisson déjà incluse exclut la canette offerte (règle du patron, offres non cumulables).
+  const boissonDejaIncluse = (body.lignes as LigneCommandePubliquePayload[]).some((l) => {
+    const p = produitParId.get(l.produitId);
+    return !!p && ligneAvecBoissonIncluse({ categorie: p.categorie, canetteIncluse: p.canette_incluse, nom: p.nom }, typeof l.boissonIncluse === "string" ? l.boissonIncluse : null, l.sansBoisson === true);
+  });
+  const nbCanettesOffertes = offreSpeciale || tamponsUtilises > 0 ? 0 : nombreCanettesOffertes(montantFinal, dateCommande, boissonDejaIncluse);
   if (nbCanettesOffertes > 0) {
     const saveursBrutes = Array.isArray(body.canetteOfferteSaveurs) ? body.canetteOfferteSaveurs : [];
     const saveursValidees = saveursBrutes.filter(

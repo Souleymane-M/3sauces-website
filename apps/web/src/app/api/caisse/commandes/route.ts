@@ -17,7 +17,7 @@ import {
   NOM_PRODUIT_VIANDE_SUPPLEMENTAIRE,
   MONTANT_OIGNONS_FRITS,
   NOM_PRODUIT_SAUCE_SUPPLEMENTAIRE,
-  ajustementBoissonFormule,
+  ajustementBoissonFormule, ligneAvecBoissonIncluse,
   NOM_EAU_FORMULE_PLAT,
   MONTANT_SUPPLEMENT_SALADE_ET_BOISSON,
   NOM_PRODUIT_MENU_ETUDIANT,
@@ -529,12 +529,17 @@ async function validerLignesCommande(
 
   // Offre « 1 canette offerte par tranche de 10 € payés » (au comptoir comme sur le site, prolongée pendant les vacances, décision du
   // patron 2026-12-01). Calculée sur ce que le client PAIE vraiment ; jamais avec des points de fidélité utilisés (pas de cumul d'offres).
+  // Dès le 14/12/2026 : un plat/snack/menu avec boisson déjà incluse exclut la canette offerte (règle du patron, offres non cumulables).
+  const boissonDejaIncluse = (lignesBrutes as LigneCommandePayload[]).some((l) => {
+    const p = produitParId.get(l.produitId);
+    return !!p && ligneAvecBoissonIncluse({ categorie: p.categorie, canetteIncluse: p.canette_incluse, nom: p.nom }, typeof l.boissonIncluse === "string" ? l.boissonIncluse : null, l.sansBoisson === true);
+  });
   const nbCanettesOffertes =
     nbTamponsDemandes > 0
       ? 0
       : commandeDuSite
-        ? nombreCanettesOffertes(montantPourOffres, dateService)
-        : nombreCanettesOffertesComptoir(montantPourOffres, dateService);
+        ? nombreCanettesOffertes(montantPourOffres, dateService, boissonDejaIncluse)
+        : nombreCanettesOffertesComptoir(montantPourOffres, dateService, boissonDejaIncluse);
   if (nbCanettesOffertes > 0) {
     const saveursBrutes = Array.isArray(canetteOfferteSaveursBrut) ? canetteOfferteSaveursBrut : [];
     const saveursValidees = saveursBrutes.filter((s: unknown): s is string => typeof s === "string" && nomsSaveursValides.has(s));
