@@ -53,7 +53,7 @@ import { nombrePairesPoulet, offrePoulet2eActive, remiseUnitairePoulet2e } from 
 import { LIBELLE_SNACKS_2E, estSnack2e, nombrePairesSnack, offreSnack2eActive, remiseUnitaireSnack2e } from "@/lib/commande-publique/offre-snack-2e";
 import { MENUS_POUR_UN_OFFERT, REDUCTION_MENU_OFFERT, nombreMenusOfferts, offreMenuEtudiantOuverte } from "@/lib/commande-publique/offre-menu-etudiant";
 import { visuelOffreDuJour } from "@/lib/commande-publique/visuels-offres";
-import { LIBELLE_FIN_OFFRE_CANETTE, MONTANT_PAR_CANETTE_OFFERTE, nombreCanettesOffertes, offreCanetteActive, regleBoissonIncluseActive, TAUX_POINTS_AVEC_CANETTE } from "@/lib/commande-publique/offre-canette";
+import { LIBELLE_FIN_OFFRE_CANETTE, montantParCanette, nombreCanettesOffertes, offreCanetteActive, regleBoissonIncluseActive, TAUX_POINTS_AVEC_CANETTE } from "@/lib/commande-publique/offre-canette";
 import { nombreBoxOffertes, NB_SAUCES_CADEAU, offreCadeauActive, SEUIL_OFFRE_CADEAU } from "@/lib/commande-publique/offre-cadeau";
 import { CLE_SOURCE_CAMPAGNE, DUREE_SOURCE_CAMPAGNE_MS, normaliserSourceCampagne } from "@/lib/campagne";
 import { MessageErreur } from "@/components/message-erreur";
@@ -1684,7 +1684,7 @@ export function CommandeNouvelleApp({
   ).filter((p): p is ProduitPublic => !!p);
   // Bandeau « plus que X € » (demande du patron, 2026-12-07) : à 2,50 € ou moins d'une canette offerte (puis d'un point de fidélité quand
   // l'offre canette est finie), avec des ajouts en un clic. Jamais avec des points utilisés ni une offre spéciale : elles ne se cumulent pas.
-  const resteSeuil = offreCanetteJour ? MONTANT_PAR_CANETTE_OFFERTE - (montantAPayer % MONTANT_PAR_CANETTE_OFFERTE) : resteProchainPoint;
+  const resteSeuil = offreCanetteJour ? montantParCanette(dateCommande) - (montantAPayer % montantParCanette(dateCommande)) : resteProchainPoint;
   const bandeauSeuilActif =
     montantAPayer > 0 && nbTamponsEffectif === 0 && !offreSpecialeActive && !offreCadeauJour && !(offreCanetteJour && boissonDejaIncluse) && resteSeuil > 0.001 && resteSeuil <= 2.5;
   const articlesSeuil = bandeauSeuilActif
@@ -1891,7 +1891,7 @@ export function CommandeNouvelleApp({
         </div>
       ) : offreCanetteActive(aujourdHui) ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
-          🎁 Jusqu&apos;au {LIBELLE_FIN_OFFRE_CANETTE}, sur 3sauces.fr : 1 CANETTE OFFERTE par tranche de 10 € payés{regleBoissonIncluseActive(aujourdHui) ? " (hors plats avec boisson incluse)" : ""}
+          🎁 Jusqu&apos;au {LIBELLE_FIN_OFFRE_CANETTE}, sur 3sauces.fr : 1 CANETTE OFFERTE par tranche de {montantParCanette(aujourdHui)} € payés{regleBoissonIncluseActive(aujourdHui) ? " (hors plats avec boisson incluse)" : ""}
         </div>
       ) : (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: VERT }}>
@@ -2339,8 +2339,8 @@ export function CommandeNouvelleApp({
               {offreCanetteJour && nbTamponsEffectif === 0 && !boissonDejaIncluse && !cadeauAcquis && (
                 <p className="mb-1 text-sm font-extrabold" style={{ color: nbCanettesOffertes > 0 ? VERT : "#1F3A5F" }}>
                   {nbCanettesOffertes > 0
-                    ? `🎁 Bravo : ${nbCanettesOffertes > 1 ? `${nbCanettesOffertes} canettes OFFERTES` : "1 canette OFFERTE"} avec cette commande ! Plus que ${euros(MONTANT_PAR_CANETTE_OFFERTE - (montantAPayer % MONTANT_PAR_CANETTE_OFFERTE))} pour la suivante.`
-                    : `Plus que ${euros(MONTANT_PAR_CANETTE_OFFERTE - (montantAPayer % MONTANT_PAR_CANETTE_OFFERTE))} : 1 canette OFFERTE`}
+                    ? `🎁 Bravo : ${nbCanettesOffertes > 1 ? `${nbCanettesOffertes} canettes OFFERTES` : "1 canette OFFERTE"} avec cette commande ! Plus que ${euros(montantParCanette(dateCommande) - (montantAPayer % montantParCanette(dateCommande)))} pour la suivante.`
+                    : `Plus que ${euros(montantParCanette(dateCommande) - (montantAPayer % montantParCanette(dateCommande)))} : 1 canette OFFERTE`}
                 </p>
               )}
               {offreCadeauJour && (

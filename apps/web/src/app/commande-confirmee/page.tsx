@@ -3,7 +3,7 @@ import Link from "next/link";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
 import { FooterLegal } from "@/components/legal/footer-legal";
 import { dateMayotteIso } from "@/lib/commande-publique/creneau";
-import { LIBELLE_FIN_OFFRE_CANETTE, offreCanetteActive, offreCanetteComptoirActive } from "@/lib/commande-publique/offre-canette";
+import { LIBELLE_FIN_OFFRE_CANETTE, montantParCanette, offreCanetteActive, offreCanetteComptoirActive } from "@/lib/commande-publique/offre-canette";
 import { estPremiereCommande, obtenirCodesParrainageClientsConnus } from "@/lib/parrainage";
 import { planAccesPourNouveauxActif } from "@/lib/commande-publique/plan-acces-nouveaux";
 import { PlanAcces } from "@/components/commande-publique/plan-acces";
@@ -117,11 +117,11 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
       validerEspace = !!fiche?.email && !fiche.mot_de_passe_hash;
     }
 
-    // Rappel de la canette offerte : seulement si cette commande n'en a pas donné (moins de 10 € payés) et que l'offre est en cours.
-    if (data && Number(data.montant) < 10 && offreCanetteActive(dateMayotteIso())) {
+    // Rappel de la canette offerte : seulement si cette commande n'en a pas donné (sous le seuil de l'offre) et que l'offre est en cours.
+    if (data && Number(data.montant) < montantParCanette(dateMayotteIso()) && offreCanetteActive(dateMayotteIso())) {
       rappelCanette = offreCanetteComptoirActive(dateMayotteIso())
-        ? `🎁 Pour ta prochaine commande : dès 10 € d'achat, 1 canette offerte, au restaurant ou sur 3sauces.fr, jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE}.`
-        : `🎁 Pour ta prochaine commande : dès 10 € d'achat sur 3sauces.fr, 1 canette offerte, jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE}.`;
+        ? `🎁 Pour ta prochaine commande : dès ${montantParCanette(dateMayotteIso())} € d'achat, 1 canette offerte, au restaurant ou sur 3sauces.fr, jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE}.`
+        : `🎁 Pour ta prochaine commande : dès ${montantParCanette(dateMayotteIso())} € d'achat sur 3sauces.fr, 1 canette offerte, jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE}.`;
     }
 
     // Plan d'accès : montré automatiquement à tout nouveau client (1re commande, tout canal) pendant la période prévue.

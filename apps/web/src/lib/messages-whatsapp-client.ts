@@ -1,5 +1,5 @@
 import { dateMayotteIso } from "@/lib/commande-publique/creneau";
-import { offreCanetteActive } from "@/lib/commande-publique/offre-canette";
+import { montantParCanette, offreCanetteActive } from "@/lib/commande-publique/offre-canette";
 import { formaterTelephonePourWhatsapp } from "@/lib/telephone";
 import { blocParrainageWhatsapp } from "@/lib/parrainage-textes";
 
@@ -20,7 +20,7 @@ export const HEURE_CONSEILLEE_COMMANDE = "9 h";
 
 /** La promo principale du moment (une seule), ou null s'il n'y en a pas : à changer ICI quand l'offre change. */
 export function promoPrincipaleDuMoment(jour: string = dateMayotteIso()): string | null {
-  if (offreCanetteActive(jour)) return "1 canette OFFERTE dès 10 € payés";
+  if (offreCanetteActive(jour)) return `1 canette OFFERTE dès ${montantParCanette(jour)} € payés`;
   return null;
 }
 

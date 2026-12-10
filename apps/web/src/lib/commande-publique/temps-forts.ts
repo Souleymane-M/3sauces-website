@@ -14,7 +14,8 @@ export type TempsFort = {
 
 export const TEMPS_FORTS: readonly TempsFort[] = [
   { debut: "2026-11-30", fin: "2026-12-11", ticket: "NOUVEAU : 1/2 poulet grillé + frites + salade + canette = 13 €" },
-  { debut: "2026-12-12", fin: "2027-01-11", ticket: `VACANCES : 1 canette offerte dès 10 € d'achat, jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE}` },
+  { debut: "2026-12-12", fin: "2026-12-13", ticket: `VACANCES : 1 canette offerte dès 10 € d'achat, jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE}` },
+  { debut: "2026-12-14", fin: "2027-01-11", ticket: `VACANCES : 1 canette offerte dès 15 € d'achat, jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE}` },
 ];
 
 /** Message du temps fort de ce jour (heure de Mayotte), ou null. */

@@ -12,13 +12,18 @@ export const FIN_OFFRE_CANETTE = "2027-01-11";
 /** Date de fin écrite dans les textes clients (bandeau, ticket, confirmation, flyer) : à changer avec `FIN_OFFRE_CANETTE`. */
 export const LIBELLE_FIN_OFFRE_CANETTE = "11 janvier";
 /**
- * Offre du jour « 1 canette offerte par tranche de 10 € d'achats », site public uniquement (demande du
+ * Offre du jour « 1 canette offerte par tranche de N € d'achats », site public uniquement (demande du
  * patron, vendredi 2026-11-13). Aucune base de données : on ajoute les jours concernés à `JOURS_OFFRE_CANETTE`.
  * Calculée sur le montant réellement payé (après points de fidélité ou remise : pas de cumul d'offres), et
  * seulement pour les commandes SERVIES un jour de l'offre (pas celles passées ce jour-là pour un autre jour).
  */
 export const JOURS_OFFRE_CANETTE: readonly string[] = ["2026-11-13", "2026-11-23", ...joursEntre("2026-11-25", FIN_OFFRE_CANETTE)];
-export const MONTANT_PAR_CANETTE_OFFERTE = 10;
+/** Seuil : 10 € jusqu'au 13/12/2026, puis 15 € à partir du lundi 14/12/2026 (demande du patron, 2026-12-10), selon le jour où la commande est servie. */
+export const DEBUT_SEUIL_CANETTE_15 = "2026-12-14";
+
+export function montantParCanette(dateService: string): number {
+  return dateService >= DEBUT_SEUIL_CANETTE_15 ? 15 : 10;
+}
 /** Une commande avec canette offerte compte la moitié de son montant pour les points de fidélité : 20 € payés = 1 point (le patron, 2026-11-26). */
 export const TAUX_POINTS_AVEC_CANETTE = 0.5;
 
@@ -48,12 +53,12 @@ export function offreCanetteComptoirActive(dateService: string): boolean {
 export function nombreCanettesOffertesComptoir(montantPaye: number, dateService: string, boissonDejaIncluse = false): number {
   if (!offreCanetteComptoirActive(dateService)) return 0;
   if (boissonDejaIncluse && regleBoissonIncluseActive(dateService)) return 0;
-  return Math.floor(montantPaye / MONTANT_PAR_CANETTE_OFFERTE);
+  return Math.floor(montantPaye / montantParCanette(dateService));
 }
 
-/** Une canette par tranche de 10 € complète : 10 € → 1, 19,90 € → 1, 20 € → 2. */
+/** Une canette par tranche complète (voir `montantParCanette`) : avec 15 €, 15 € → 1, 29,90 € → 1, 30 € → 2. */
 export function nombreCanettesOffertes(montantPaye: number, dateService: string, boissonDejaIncluse = false): number {
   if (!offreCanetteActive(dateService)) return 0;
   if (boissonDejaIncluse && regleBoissonIncluseActive(dateService)) return 0;
-  return Math.floor(montantPaye / MONTANT_PAR_CANETTE_OFFERTE);
+  return Math.floor(montantPaye / montantParCanette(dateService));
 }

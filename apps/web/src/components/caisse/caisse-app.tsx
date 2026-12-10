@@ -55,7 +55,7 @@ import {
   palierGroupeActif,
   nombreBoissonsOffertes,
 } from "@/lib/commande-publique/groupe-priorite";
-import { LIBELLE_FIN_OFFRE_CANETTE, nombreCanettesOffertes, nombreCanettesOffertesComptoir } from "@/lib/commande-publique/offre-canette";
+import { LIBELLE_FIN_OFFRE_CANETTE, montantParCanette, nombreCanettesOffertes, nombreCanettesOffertesComptoir } from "@/lib/commande-publique/offre-canette";
 
 interface LignePanier {
   id: string;
@@ -2364,7 +2364,7 @@ export function CaisseApp({
                   </p>
                   <p className={`text-sm font-semibold ${canettesOffertesAChoisir > 0 ? "text-red-700" : "text-gray-800"}`}>
                     {canettesOffertesAChoisir > 0
-                      ? `1 canette offerte par tranche de 10 € payés (offre jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE}) : sans ce choix, impossible de valider.`
+                      ? `1 canette offerte par tranche de ${montantParCanette(dateCommande)} € payés (offre jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE}) : sans ce choix, impossible de valider.`
                       : `Offre « canette offerte » jusqu'au ${LIBELLE_FIN_OFFRE_CANETTE} (20 € payés = 1 point de fidélité).`}
                   </p>
                   {Array.from({ length: nbCanettesOffertes }, (_, index) => (
