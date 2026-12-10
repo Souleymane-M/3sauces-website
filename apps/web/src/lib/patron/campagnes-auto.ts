@@ -28,6 +28,13 @@ const MODES: readonly ModeRelance[] = ["points", "recompense", "relance", "tous"
 /** Temps maximum d'une exécution (la fonction du site est limitée) : au-delà, la prochaine passe reprend là où elle s'est arrêtée. */
 const BUDGET_MS = 240_000;
 
+/**
+ * Plafond d'e-mails de campagne par jour. Le quota d'envoi du jour est partagé avec les confirmations de commande
+ * (pic observé : 45 par jour) : on garde ~60 envois de marge pour elles. Le 30/11, 205 e-mails de campagne d'un coup
+ * avaient bloqué 19 confirmations. Les clients non servis passent en premier à l'envoi suivant.
+ */
+const PLAFOND_ENVOIS_JOUR = 150;
+
 export function jourSemaineMayotte(): number {
   const jour = new Date(Date.now() + 3 * 3600 * 1000).getUTCDay();
   return jour === 0 ? 7 : jour;
@@ -101,11 +108,24 @@ export async function executerCampagneDuJour(): Promise<ResultatExecution> {
     return { statut: "ferme", envoyes: 0, echecs: 0 };
   }
 
-  const destinataires = await listerClientsRelance(campagne.mode, campagne.jours_inactivite);
+  const tousDestinataires = await listerClientsRelance(campagne.mode, campagne.jours_inactivite);
   const { data: dejaEnvoyes } = await supabase.from("campagnes_auto_envois").select("email").eq("jour", aujourdHui);
   const dejaFaits = new Set((dejaEnvoyes ?? []).map((r) => r.email.toLowerCase()));
+
+  // Ordre d'envoi : les clients jamais écrits, puis ceux écrits il y a le plus longtemps, passent en premier.
+  const ilYa90Jours = new Date(Date.now() + 3 * 3600 * 1000 - 90 * 86_400_000).toISOString().slice(0, 10);
+  const { data: historique } = await supabase.from("campagnes_auto_envois").select("email, jour").gte("jour", ilYa90Jours).limit(20000);
+  const dernierEnvoi = new Map<string, string>();
+  for (const h of historique ?? []) {
+    const cle = h.email.toLowerCase();
+    if (!dernierEnvoi.has(cle) || h.jour > (dernierEnvoi.get(cle) ?? "")) dernierEnvoi.set(cle, h.jour);
+  }
+  const destinataires = [...tousDestinataires].sort((a, b) =>
+    (dernierEnvoi.get(a.email.toLowerCase()) ?? "").localeCompare(dernierEnvoi.get(b.email.toLowerCase()) ?? "")
+  );
   const etiquette = normaliserSourceCampagne(campagne.etiquette);
 
+  const nbDejaEnvoyes = dejaEnvoyes?.length ?? 0;
   const debut = Date.now();
   let envoyes = 0;
   let echecs = 0;
@@ -113,6 +133,8 @@ export async function executerCampagneDuJour(): Promise<ResultatExecution> {
   for (const c of destinataires) {
     // Une adresse partagée par deux fiches clients ne reçoit le message qu'une fois par jour.
     if (dejaFaits.has(c.email.toLowerCase())) continue;
+    // Plafond du jour atteint : on s'arrête, les suivants seront servis en premier la prochaine fois.
+    if (nbDejaEnvoyes + envoyes >= PLAFOND_ENVOIS_JOUR) break;
     dejaFaits.add(c.email.toLowerCase());
     if (Date.now() - debut > BUDGET_MS) {
       restants++;

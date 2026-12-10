@@ -57,6 +57,7 @@ import { LIBELLE_FIN_OFFRE_CANETTE, MONTANT_PAR_CANETTE_OFFERTE, nombreCanettesO
 import { nombreBoxOffertes, NB_SAUCES_CADEAU, offreCadeauActive, SEUIL_OFFRE_CADEAU } from "@/lib/commande-publique/offre-cadeau";
 import { CLE_SOURCE_CAMPAGNE, DUREE_SOURCE_CAMPAGNE_MS, normaliserSourceCampagne } from "@/lib/campagne";
 import { MessageErreur } from "@/components/message-erreur";
+import { fondPlatsDuJour } from "@/lib/commande-publique/fond-plats-du-jour";
 import { pointsDoublesPossibles } from "@/lib/fidelite/jours-points-doubles";
 import { ProfilClientChoix } from "@/components/profil-client-choix";
 import type { ProfilClient } from "@/lib/profil-client";
@@ -1906,7 +1907,8 @@ export function CommandeNouvelleApp({
               suivreClic("visuel-plats-du-jour");
               ouvrirPlatsDuJour();
             }}
-            className="block w-full overflow-hidden rounded-2xl bg-[#CDEAF0] text-left shadow-md active:scale-[0.99]"
+            style={{ backgroundColor: fondPlatsDuJour(aujourdHui) }}
+            className="block w-full overflow-hidden rounded-2xl text-left shadow-md active:scale-[0.99]"
           >
             <span className="block px-4 pt-4 text-center text-3xl font-extrabold italic text-[#E4392F]">Les plats du jour</span>
             <span className="block pb-2 text-center text-xs font-extrabold uppercase tracking-widest text-[#0B2A3A]">
