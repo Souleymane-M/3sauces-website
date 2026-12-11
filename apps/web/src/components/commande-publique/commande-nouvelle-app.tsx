@@ -2369,11 +2369,12 @@ export function CommandeNouvelleApp({
                   )}
                 </>
               ) : null}
-              <p className="mt-1 text-sm font-semibold text-gray-800">
-                {texteProgressionCommande(
-                  calculerProgressionCommande(total * tauxPoints, fideliteVerifiee?.montantCumule ?? 0, fideliteVerifiee?.tamponsDisponibles ?? 0, nbTamponsEffectif)
-                )}
-              </p>
+              {(() => {
+                const progression = calculerProgressionCommande(total * tauxPoints, fideliteVerifiee?.montantCumule ?? 0, fideliteVerifiee?.tamponsDisponibles ?? 0, nbTamponsEffectif);
+                // « Plus que X € » est déjà dit juste au-dessus (en euros réellement à ajouter) : le répéter ici donnait un autre montant avec la canette offerte.
+                if (progression.tamponsGagnes === 0 && !progression.recompenseDisponibleApres) return null;
+                return <p className="mt-1 text-sm font-semibold text-gray-800">{texteProgressionCommande(progression)}</p>;
+              })()}
             </div>
           )}
 
