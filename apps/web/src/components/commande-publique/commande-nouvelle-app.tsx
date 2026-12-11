@@ -1883,7 +1883,7 @@ export function CommandeNouvelleApp({
         </div>
       ) : offreCadeauActive(aujourdHui) ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
-          🎁 Aujourd&apos;hui seulement, sur 3sauces.fr : dès {SEUIL_OFFRE_CADEAU} €, une BOX OFFERTE (3 ailes de poulet + frites + salade)
+          🎁 Aujourd&apos;hui seulement, sur 3sauces.fr : dès {SEUIL_OFFRE_CADEAU} €, une BOX OFFERTE (3 ailes de poulet + frites + salade). Offre non cumulable.
         </div>
       ) : pointsDoublesPossibles(aujourdHui) ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
