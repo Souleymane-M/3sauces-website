@@ -45,7 +45,7 @@ import { appliquerPoulet2e, offrePoulet2eActive } from "@/lib/commande-publique/
 import { appliquerSnack2e, offreSnack2eActive } from "@/lib/commande-publique/offre-snack-2e";
 import { suiviOffresCommande } from "@/lib/commande-publique/offres-commande";
 import { enregistrerProfilClient } from "@/lib/profil-client-serveur";
-import { nombreBoxOffertes, NB_SAUCES_CADEAU, NOM_AILES_CADEAU, NOM_FRITES_CADEAU, NOM_SALADE_CADEAU } from "@/lib/commande-publique/offre-cadeau";
+import { nombreBoxOffertes, NB_SAUCES_CADEAU, NOM_AILES_CADEAU } from "@/lib/commande-publique/offre-cadeau";
 import { normaliserSourceCampagne } from "@/lib/campagne";
 import { enregistrerParrainage, normaliserCodeParrainage } from "@/lib/parrainage";
 import { MONTANT_REMISE_LANCEMENT, SEUIL_REMISE_LANCEMENT, remiseLancementActive } from "@/lib/commande-publique/remise-lancement";
@@ -1004,50 +1004,26 @@ export async function POST(request: Request) {
       .from("produits")
       .select("id, nom, categorie")
       .eq("actif", true)
-      .or(`nom.ilike.${NOM_AILES_CADEAU}%,nom.eq.${NOM_FRITES_CADEAU},nom.eq.${NOM_SALADE_CADEAU}`);
-    const ailes = (produitsCadeau ?? []).find((p) => p.nom.startsWith(NOM_AILES_CADEAU));
-    const frites = (produitsCadeau ?? []).find((p) => p.nom === NOM_FRITES_CADEAU);
-    const salade = (produitsCadeau ?? []).find((p) => p.nom === NOM_SALADE_CADEAU);
-    if (erreurCadeau || !ailes || !frites || !salade) {
+      .ilike("nom", `${NOM_AILES_CADEAU}%`);
+    const ailes = produitsCadeau?.[0];
+    if (erreurCadeau || !ailes) {
       return NextResponse.json({ error: "Erreur serveur (box offerte), réessaie ou préviens-nous." }, { status: 500 });
     }
+    // UNE seule ligne par box : en cuisine, trois lignes séparées (avec « 3x » pour les ailes) se lisaient comme trois box.
+    // Le nom ne doit pas finir par « x3 », sinon l'affichage le convertit en nombre de pièces.
     for (let i = 0; i < nbBox; i++) {
-      lignes.push(
-        {
-          produitId: ailes.id,
-          nom: `BOX OFFERTE — ${ailes.nom}`,
-          categorie: ailes.categorie,
-          quantite: 1,
-          prixUnitaire: 0,
-          coutMatiereUnitaire: null,
-          viandes: [],
-          sauces: saucesCadeau.slice(i * NB_SAUCES_CADEAU, (i + 1) * NB_SAUCES_CADEAU),
-          canetteIncluse: false,
-          platIndex: null,
-        },
-        {
-          produitId: frites.id,
-          nom: `BOX OFFERTE — ${frites.nom}`,
-          categorie: frites.categorie,
-          quantite: 1,
-          prixUnitaire: 0,
-          coutMatiereUnitaire: null,
-          viandes: [],
-          canetteIncluse: false,
-          platIndex: null,
-        },
-        {
-          produitId: salade.id,
-          nom: `BOX OFFERTE — ${salade.nom}`,
-          categorie: salade.categorie,
-          quantite: 1,
-          prixUnitaire: 0,
-          coutMatiereUnitaire: null,
-          viandes: [],
-          canetteIncluse: false,
-          platIndex: null,
-        }
-      );
+      lignes.push({
+        produitId: ailes.id,
+        nom: "BOX OFFERTE (3 ailes + frites + salade)",
+        categorie: ailes.categorie,
+        quantite: 1,
+        prixUnitaire: 0,
+        coutMatiereUnitaire: null,
+        viandes: [],
+        sauces: saucesCadeau.slice(i * NB_SAUCES_CADEAU, (i + 1) * NB_SAUCES_CADEAU),
+        canetteIncluse: false,
+        platIndex: null,
+      });
     }
   }
 
