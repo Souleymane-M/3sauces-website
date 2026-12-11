@@ -730,13 +730,14 @@ export function CommandeNouvelleApp({
   // Offre du jour : 1 canette offerte par tranche de 10 € PAYÉS (après points de fidélité), commandes servies le jour de l'offre.
   // Dès le 14/12/2026 : un plat, snack ou menu avec boisson déjà incluse exclut la canette offerte (même à 10 € et plus).
   const boissonDejaIncluse = regleBoissonIncluseActive(dateCommande) && panier.some((l) => ligneAvecBoissonIncluse(l.produit, l.boissonIncluse, l.sansBoisson));
-  const nbCanettesOffertes = offreSpecialeActive || nbTamponsEffectif > 0 ? 0 : nombreCanettesOffertes(montantAPayer, dateCommande, boissonDejaIncluse);
+  // Box offerte : elle remplace la canette offerte, et la commande ne rapporte pas de points de fidélité.
+  const nbBox = offreSpecialeActive || nbTamponsEffectif > 0 ? 0 : nombreBoxOffertes(montantAPayer, dateCommande);
+  const nbCanettesOffertes = offreSpecialeActive || nbTamponsEffectif > 0 || nbBox > 0 ? 0 : nombreCanettesOffertes(montantAPayer, dateCommande, boissonDejaIncluse);
   // Avec une canette offerte, 20 € payés = 1 point de fidélité (la moitié du montant compte, comme sur le serveur).
   const tauxPoints = nbCanettesOffertes > 0 ? TAUX_POINTS_AVEC_CANETTE : 1;
-  // Offre du jour : 3 ailes + frites + 2 sauces offertes dès 20 € payés (commandes servies le jour de l'offre).
+  // Offre du jour : 3 ailes + frites + salade offertes dès le seuil (commandes servies le jour de l'offre).
   const offreCadeauJour = offreCadeauActive(dateCommande);
   const offreCanetteJour = offreCanetteActive(dateCommande);
-  const nbBox = offreSpecialeActive ? 0 : nombreBoxOffertes(montantAPayer, dateCommande);
   const cadeauAcquis = nbBox > 0;
   const resteAvantCadeau = SEUIL_OFFRE_CADEAU - (montantAPayer % SEUIL_OFFRE_CADEAU);
   const nbSaucesCadeau = nbBox * NB_SAUCES_CADEAU;
@@ -1054,7 +1055,7 @@ export function CommandeNouvelleApp({
       return;
     }
     if (saucesCadeauAChoisir > 0) {
-      setErreur(`Choisis les sauces de ${nbBox > 1 ? "tes box offertes" : "ta box offerte"} (3 ailes grillées + frites) avant de valider.`);
+      setErreur(`Choisis les sauces de ${nbBox > 1 ? "tes box offertes" : "ta box offerte"} (3 ailes de poulet + frites + salade) avant de valider.`);
       return;
     }
     if (canettesOffertesAChoisir > 0) {
@@ -1610,7 +1611,7 @@ export function CommandeNouvelleApp({
         className={`rounded-xl border-2 p-4 ${saucesCadeauAChoisir > 0 ? "border-red-700 bg-red-50" : "border-[#2D5A27] bg-green-50"}`}
       >
         <p className="text-base font-extrabold text-gray-900">
-          🎁 {nbBox > 1 ? `Tes ${nbBox} box OFFERTES` : "Ta box OFFERTE"} : 3 ailes grillées + frites
+          🎁 {nbBox > 1 ? `Tes ${nbBox} box OFFERTES` : "Ta box OFFERTE"} : 3 ailes de poulet + frites + salade
         </p>
         <p className="mt-0.5 text-sm font-semibold text-gray-800">Choisis {NB_SAUCES_CADEAU} sauces pour {nbBox > 1 ? "chaque box" : "ta box"}</p>
         {Array.from({ length: nbSaucesCadeau }, (_, index) => (
@@ -1685,7 +1686,7 @@ export function CommandeNouvelleApp({
   // l'offre canette est finie), avec des ajouts en un clic. Jamais avec des points utilisés ni une offre spéciale : elles ne se cumulent pas.
   const resteSeuil = offreCanetteJour ? MONTANT_PAR_CANETTE_OFFERTE - (montantAPayer % MONTANT_PAR_CANETTE_OFFERTE) : resteProchainPoint;
   const bandeauSeuilActif =
-    montantAPayer > 0 && nbTamponsEffectif === 0 && !offreSpecialeActive && !(offreCanetteJour && boissonDejaIncluse) && resteSeuil > 0.001 && resteSeuil <= 2.5;
+    montantAPayer > 0 && nbTamponsEffectif === 0 && !offreSpecialeActive && !offreCadeauJour && !(offreCanetteJour && boissonDejaIncluse) && resteSeuil > 0.001 && resteSeuil <= 2.5;
   const articlesSeuil = bandeauSeuilActif
     ? ["Patate douce", "Frites", "Jimbi", "Manioc", "Ailes de poulet", "Salade"]
         .map((debut) => produits.find((p) => p.nom.startsWith(debut) && p.nbSaveursMax === 0 && p.nbViandesMax === 0 && p.stockJour !== 0 && p.prix >= resteSeuil - 0.001))
@@ -1882,7 +1883,7 @@ export function CommandeNouvelleApp({
         </div>
       ) : offreCadeauActive(aujourdHui) ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
-          🎁 Aujourd&apos;hui seulement, sur 3sauces.fr : une BOX OFFERTE (3 ailes grillées + frites + 2 sauces au choix) par tranche de {SEUIL_OFFRE_CADEAU} € d&apos;achats
+          🎁 Aujourd&apos;hui seulement, sur 3sauces.fr : dès {SEUIL_OFFRE_CADEAU} €, une BOX OFFERTE (3 ailes de poulet + frites + salade)
         </div>
       ) : pointsDoublesPossibles(aujourdHui) ? (
         <div className="px-4 py-2 text-center text-sm font-extrabold text-white" style={{ backgroundColor: "#0F8B9B" }}>
@@ -2335,7 +2336,7 @@ export function CommandeNouvelleApp({
                   Ton panier comprend déjà une boisson : pas de canette offerte en plus (offres non cumulables).
                 </p>
               )}
-              {offreCanetteJour && nbTamponsEffectif === 0 && !boissonDejaIncluse && (
+              {offreCanetteJour && nbTamponsEffectif === 0 && !boissonDejaIncluse && !cadeauAcquis && (
                 <p className="mb-1 text-sm font-extrabold" style={{ color: nbCanettesOffertes > 0 ? VERT : "#1F3A5F" }}>
                   {nbCanettesOffertes > 0
                     ? `🎁 Bravo : ${nbCanettesOffertes > 1 ? `${nbCanettesOffertes} canettes OFFERTES` : "1 canette OFFERTE"} avec cette commande ! Plus que ${euros(MONTANT_PAR_CANETTE_OFFERTE - (montantAPayer % MONTANT_PAR_CANETTE_OFFERTE))} pour la suivante.`
@@ -2345,18 +2346,18 @@ export function CommandeNouvelleApp({
               {offreCadeauJour && (
                 <p className="mb-1 text-sm font-extrabold" style={{ color: cadeauAcquis ? VERT : "#1F3A5F" }}>
                   {cadeauAcquis
-                    ? `🎁 Bravo : ${nbBox > 1 ? `${nbBox} box OFFERTES` : "une box OFFERTE"} (3 ailes grillées + frites + 2 sauces au choix) avec cette commande !${
-                        ` Plus que ${euros(resteAvantCadeau)} pour la suivante.`
-                      }`
-                    : `Plus que ${euros(resteAvantCadeau)} : une box OFFERTE (3 ailes grillées + frites + 2 sauces au choix)`}
+                    ? "🎁 Bravo : une box OFFERTE (3 ailes de poulet + frites + salade) avec cette commande ! Elle remplace la canette offerte et les points de fidélité."
+                    : nbTamponsEffectif > 0
+                      ? "Tu utilises tes points de fidélité : pas de box offerte sur cette commande (offres non cumulables)."
+                      : `Plus que ${euros(resteAvantCadeau)} : une box OFFERTE (3 ailes de poulet + frites + salade)`}
                 </p>
               )}
-              <p className="text-sm font-extrabold text-gray-900">
+              <p className={`text-sm font-extrabold text-gray-900 ${cadeauAcquis ? "hidden" : ""}`}>
                 {viseBoisson2L
                   ? `Plus que ${euros(resteAvantProchaineBoisson)} : ${nbBoissonsOffertes > 0 ? "une autre" : "une"} boisson 2 L offerte et ${pointsAuProchainPalier} point${pointsAuProchainPalier > 1 ? "s" : ""} de fidélité avec cette commande`
                   : `Ajoute encore ${euros(resteProchainPoint)} : tu gagnes ${pointsProchainPoint} point${pointsProchainPoint > 1 ? "s" : ""} de fidélité avec cette commande${tauxPoints < 1 ? " (avec la canette offerte : 1 point tous les 20 €)" : ""}`}
               </p>
-              <div className="mt-2 h-3 overflow-hidden rounded-full bg-gray-200">
+              <div className={`mt-2 h-3 overflow-hidden rounded-full bg-gray-200 ${cadeauAcquis ? "hidden" : ""}`}>
                 <div className="h-full rounded-full" style={{ width: `${pourcentageProchaineBoisson}%`, backgroundColor: VERT }} />
               </div>
               {fideliteVerifiee ? (
@@ -2372,7 +2373,7 @@ export function CommandeNouvelleApp({
               {(() => {
                 const progression = calculerProgressionCommande(total * tauxPoints, fideliteVerifiee?.montantCumule ?? 0, fideliteVerifiee?.tamponsDisponibles ?? 0, nbTamponsEffectif);
                 // « Plus que X € » est déjà dit juste au-dessus (en euros réellement à ajouter) : le répéter ici donnait un autre montant avec la canette offerte.
-                if (progression.tamponsGagnes === 0 && !progression.recompenseDisponibleApres) return null;
+                if (cadeauAcquis || (progression.tamponsGagnes === 0 && !progression.recompenseDisponibleApres)) return null;
                 return <p className="mt-1 text-sm font-semibold text-gray-800">{texteProgressionCommande(progression)}</p>;
               })()}
             </div>
