@@ -11,11 +11,11 @@ const JOURS_MASQUE = 14;
 /** Message proposé par groupe (le patron peut le modifier : sa version est gardée sur cet appareil). */
 const MESSAGES_PAR_DEFAUT: Record<GroupeWhatsapp, string> = {
   actifs:
-    "Bonjour {prenom} 👋 C'est 3 Sauces.\n🍗 Nouveau : ½ poulet grillé + frites + salade + canette = 13 € (commande avant 12 h, quantité limitée).\nEt une canette offerte dès 10 € d'achat jusqu'au 11 janvier.\n👉 https://3sauces.fr/?src=wa-actifs",
+    "Bonjour {prenom} 👋 C'est 3 Sauces.\n🍗 Nouveau : ½ poulet grillé + frites + salade + canette = 13 € (commande avant 12 h, quantité limitée).\nEt une canette offerte dès 15 € d'achat jusqu'au 11 janvier.\n👉 https://3sauces.fr/?src=wa-actifs",
   refroidis:
-    "Bonjour {prenom} 👋 3 Sauces à Iloni. Ça fait un moment qu'on ne t'a pas vu !\nNouveau cette semaine : ½ poulet grillé + frites + salade + canette = 13 € (commande avant 12 h sur 3sauces.fr).\nEt une canette offerte dès 10 € d'achat jusqu'au 11 janvier.\nOn serait contents de te revoir 🙂\n👉 https://3sauces.fr/?src=whatsapp-reviens",
+    "Bonjour {prenom} 👋 3 Sauces à Iloni. Ça fait un moment qu'on ne t'a pas vu !\nNouveau cette semaine : ½ poulet grillé + frites + salade + canette = 13 € (commande avant 12 h sur 3sauces.fr).\nEt une canette offerte dès 15 € d'achat jusqu'au 11 janvier.\nOn serait contents de te revoir 🙂\n👉 https://3sauces.fr/?src=whatsapp-reviens",
   partis:
-    "Bonjour {prenom}, 3 Sauces à Iloni. Beaucoup de choses ont changé depuis ta dernière commande : poulet grillé, canette offerte dès 10 € d'achat, livraison dans toute la commune de Dembéni.\nVoilà le site pour commander :\n👉 https://3sauces.fr/?src=whatsapp-reviens",
+    "Bonjour {prenom}, 3 Sauces à Iloni. Beaucoup de choses ont changé depuis ta dernière commande : poulet grillé, canette offerte dès 15 € d'achat, livraison dans toute la commune de Dembéni.\nVoilà le site pour commander :\n👉 https://3sauces.fr/?src=whatsapp-reviens",
 };
 const LIBELLES_GROUPES: Record<GroupeWhatsapp, string> = {
   actifs: "Actifs : dernière commande il y a moins de 30 jours",
