@@ -2,7 +2,7 @@ import type { Categorie } from "@3sauces/supabase";
 
 /**
  * Types et constantes partagés entre le serveur (lib/patron/produits.ts) et
- * le client (components/patron/produits-app.tsx) — séparés du fichier
+ * le client (components/patron/carte-app.tsx) — séparés du fichier
  * `server-only` pour que le composant client puisse importer `CATEGORIES`
  * et les types sans entraîner tout le code d'accès Supabase dans le bundle
  * navigateur.

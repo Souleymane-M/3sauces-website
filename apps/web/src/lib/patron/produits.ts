@@ -17,7 +17,7 @@ import type { ProduitAdmin, ProduitAdminInput, ProduitAdminPatch } from "./produ
  * ajouter ici.
  *
  * `ordre` pilote l'affichage (ici, sur le site public, et en caisse) —
- * géré via les flèches ▲▼ de `ProduitsApp`, jamais saisi à la main.
+ * géré via les flèches ▲▼ de `CarteApp`, jamais saisi à la main.
  */
 const SELECT_ADMIN =
   "id, nom, categorie, description, prix, actif, nb_viandes_max, viande_imposee, nb_sauces_incluses, autorise_extras, nb_saveurs_max, canette_incluse, ordre, salade_incluse, salade_prix_option, accompagnement_inclus, famille_boisson, stock_jour";

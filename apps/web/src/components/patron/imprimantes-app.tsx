@@ -23,7 +23,7 @@ function estModifie(brouillon: Brouillon, i: ImprimanteAdmin): boolean {
 
 /**
  * Configuration des 2 imprimantes thermiques (comptoir/cuisine) — cf.
- * lib/patron/imprimantes.ts. Contrairement à ProduitsApp/OptionsApp, ce sont
+ * lib/patron/imprimantes.ts. Contrairement à CarteApp, ce sont
  * 2 lignes fixes créées par la migration : pas d'ajout ni de suppression
  * ici, juste éditer le nom et le jeton Server Direct Print. Depuis
  * 2026-10-13, plus besoin d'adresse IP/port/relais : l'imprimante va

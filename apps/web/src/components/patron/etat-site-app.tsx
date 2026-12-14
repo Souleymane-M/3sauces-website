@@ -9,7 +9,7 @@ interface EtatSiteAppProps {
 /**
  * Interrupteur "site ouvert/fermé aux commandes" — en haut de /patron pour
  * rester visible immédiatement en cas d'urgence. Bascule optimiste, comme
- * `basculerActif` de ProduitsApp.
+ * `basculerActif` de CarteApp.
  */
 export function EtatSiteApp({ ouvertInitial }: EtatSiteAppProps) {
   const [ouvert, setOuvert] = useState(ouvertInitial);

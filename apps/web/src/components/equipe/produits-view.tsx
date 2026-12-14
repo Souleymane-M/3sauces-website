@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ProduitsApp } from "@/components/patron/produits-app";
+import { CarteApp } from "@/components/patron/carte-app";
 import type { ProduitAdmin } from "@/lib/patron/produits-types";
 
 /**
- * Réutilise tel quel ProduitsApp (même écran complet que /patron) — seule
+ * Réutilise tel quel CarteApp (sans les listes de choix) (même écran complet que /patron) — seule
  * différence : chargement du catalogue côté client au montage, puisque
  * l'interface équipe est un unique composant client (session résolue au
  * login, pas de fetch serveur par rôle actif). L'API `/api/patron/produits`
@@ -29,5 +29,5 @@ export function ProduitsView() {
   if (erreur) return <p className="mt-4 text-sm text-red-600">{erreur}</p>;
   if (!produits) return <p className="mt-4 text-gray-500">Chargement…</p>;
 
-  return <ProduitsApp produitsInitiaux={produits} />;
+  return <CarteApp produitsInitiaux={produits} />;
 }

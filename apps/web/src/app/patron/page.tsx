@@ -3,8 +3,7 @@ import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth/get-session";
 import { PasswordForm } from "@/components/auth/password-form";
 import { LogoutButton } from "@/components/auth/logout-button";
-import { ProduitsApp } from "@/components/patron/produits-app";
-import { OptionsApp } from "@/components/patron/options-app";
+import { CarteApp } from "@/components/patron/carte-app";
 import { ImprimantesApp } from "@/components/patron/imprimantes-app";
 import { TerminauxSumupApp } from "@/components/patron/terminaux-sumup-app";
 import { CommandesHistoriqueApp } from "@/components/patron/commandes-historique-app";
@@ -130,23 +129,12 @@ export default async function PatronPage() {
   ]);
 
   return (
-    <main className="min-h-screen bg-[#F5F0E8] p-8 text-gray-900">
+    <main className="min-h-screen bg-[#F5F0E8] p-4 text-gray-900 sm:p-8">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Espace Patron — 3 Sauces</h1>
         <LogoutButton />
       </div>
-      <p className="mt-2 mb-4 text-sm text-gray-500">
-        Bonjour {session.nom}. Finances, stocks, fidélité : en construction (Module 6). Commandes du site en ligne,
-        gestion complète de la carte et des options ci-dessous.
-      </p>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-        <div className="flex-1">
-          <EtatSiteApp ouvertInitial={siteOuvert} />
-        </div>
-        <div className="flex-1">
-          <LivraisonActiveApp actifInitial={livraisonActive} lieuxDesactivesInitiaux={lieuxDesactives} />
-        </div>
-      </div>
+      <p className="mt-1 mb-3 text-sm text-gray-500">Bonjour {session.nom}.</p>
 
       <PatronTabs
         onglets={[
@@ -155,6 +143,15 @@ export default async function PatronPage() {
             label: "Aujourd'hui",
             contenu: (
               <>
+                {/* Site ouvert / livraison : ici plutôt qu'au-dessus des onglets, pour que chaque onglet commence en haut de l'écran. */}
+                <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+                  <div className="flex-1">
+                    <EtatSiteApp ouvertInitial={siteOuvert} />
+                  </div>
+                  <div className="flex-1">
+                    <LivraisonActiveApp actifInitial={livraisonActive} lieuxDesactivesInitiaux={lieuxDesactives} />
+                  </div>
+                </div>
                 <StatistiquesJourApp stats={statistiquesJour} />
                 <EncaissementsJourApp totauxJour={encaissementsJour} alertes={alertesEncaissement} />
                 <EncaissementsLivraisonApp livraisonsInitiales={livraisonsAEncaisser} />
@@ -215,16 +212,7 @@ export default async function PatronPage() {
             id: "carte",
             label: "Carte",
             contenu: (
-              <>
-                <ProduitsApp produitsInitiaux={produits} />
-                <OptionsApp
-                  viandesInitiales={viandes}
-                  saucesInitiales={sauces}
-                  saveursInitiales={saveurs}
-                  parfums2lInitiales={parfums2l}
-                  produitsBoissons={produits.filter((p) => p.categorie === "boisson")}
-                />
-              </>
+              <CarteApp produitsInitiaux={produits} options={{ viandes, sauces, saveurs, parfums2l }} />
             ),
           },
           {
