@@ -134,7 +134,18 @@ export default async function PatronPage() {
         <h1 className="text-2xl font-bold">Espace Patron — 3 Sauces</h1>
         <LogoutButton />
       </div>
-      <p className="mt-1 mb-3 text-sm text-gray-500">Bonjour {session.nom}.</p>
+      <p className="mt-2 mb-4 text-sm text-gray-500">
+        Bonjour {session.nom}. Finances, stocks, fidélité : en construction (Module 6). Commandes du site en ligne,
+        gestion complète de la carte et des options ci-dessous.
+      </p>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+        <div className="flex-1">
+          <EtatSiteApp ouvertInitial={siteOuvert} />
+        </div>
+        <div className="flex-1">
+          <LivraisonActiveApp actifInitial={livraisonActive} lieuxDesactivesInitiaux={lieuxDesactives} />
+        </div>
+      </div>
 
       <PatronTabs
         onglets={[
@@ -143,15 +154,6 @@ export default async function PatronPage() {
             label: "Aujourd'hui",
             contenu: (
               <>
-                {/* Site ouvert / livraison : ici plutôt qu'au-dessus des onglets, pour que chaque onglet commence en haut de l'écran. */}
-                <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-                  <div className="flex-1">
-                    <EtatSiteApp ouvertInitial={siteOuvert} />
-                  </div>
-                  <div className="flex-1">
-                    <LivraisonActiveApp actifInitial={livraisonActive} lieuxDesactivesInitiaux={lieuxDesactives} />
-                  </div>
-                </div>
                 <StatistiquesJourApp stats={statistiquesJour} />
                 <EncaissementsJourApp totauxJour={encaissementsJour} alertes={alertesEncaissement} />
                 <EncaissementsLivraisonApp livraisonsInitiales={livraisonsAEncaisser} />

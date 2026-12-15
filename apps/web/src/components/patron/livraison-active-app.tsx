@@ -38,6 +38,8 @@ export function LivraisonActiveApp({ actifInitial, lieuxDesactivesInitiaux = [] 
     }
   }
   const [erreur, setErreur] = useState<string | null>(null);
+  // Liste repliée par défaut : ouverte, elle remplissait tout l'écran du téléphone (demande du patron, 2026-12-15).
+  const [lieuxOuverts, setLieuxOuverts] = useState(false);
 
   async function basculer() {
     setErreur(null);
@@ -102,20 +104,30 @@ export function LivraisonActiveApp({ actifInitial, lieuxDesactivesInitiaux = [] 
       {erreur && <p className="mt-1 text-xs text-orange-400">{erreur}</p>}
 
       <div className={`mt-3 border-t border-gray-700 pt-2 ${actif ? "" : "opacity-50"}`}>
-        <p className="text-xs font-semibold text-gray-300">Livraison par lieu</p>
+        <button
+          type="button"
+          aria-expanded={lieuxOuverts}
+          onClick={() => setLieuxOuverts((o) => !o)}
+          className="flex w-full items-center justify-between py-1 text-sm font-semibold text-white"
+        >
+          <span>Livraison par lieu</span>
+          <span aria-hidden="true">{lieuxOuverts ? "▲" : "▼"}</span>
+        </button>
         {desactives.length > 0 && (
           <p className="mt-1 rounded bg-red-900/50 px-2 py-1 text-xs font-bold text-red-200">
             {desactives.length} lieu{desactives.length > 1 ? "x" : ""} désactivé{desactives.length > 1 ? "s" : ""} :{" "}
             {[...LIEUX_PRINCIPAUX, ...VILLAGES, ...PLAGES].filter((l) => desactives.includes(l.id)).map((l) => l.nom).join(", ")}
           </p>
         )}
-        <p className="mt-2 text-xs text-gray-400">Lieux principaux</p>
-        <ul className="divide-y divide-gray-800">{LIEUX_PRINCIPAUX.map((l) => interrupteurLieu(l.id, l.nom))}</ul>
-        <p className="mt-2 text-xs text-gray-400">Villages</p>
-        <ul className="divide-y divide-gray-800">{VILLAGES.map((l) => interrupteurLieu(l.id, l.nom))}</ul>
-        <p className="mt-2 text-xs text-gray-400">Plage</p>
-        <ul className="divide-y divide-gray-800">{PLAGES.map((l) => interrupteurLieu(l.id, l.nom))}</ul>
-        <p className="mt-2 text-xs text-gray-500">Un lieu coupé reste coupé tant que tu ne le rallumes pas. Les commandes déjà prises ne bougent pas.</p>
+        <div className={lieuxOuverts ? "" : "hidden"}>
+          <p className="mt-2 text-xs text-gray-400">Lieux principaux</p>
+          <ul className="divide-y divide-gray-800">{LIEUX_PRINCIPAUX.map((l) => interrupteurLieu(l.id, l.nom))}</ul>
+          <p className="mt-2 text-xs text-gray-400">Villages</p>
+          <ul className="divide-y divide-gray-800">{VILLAGES.map((l) => interrupteurLieu(l.id, l.nom))}</ul>
+          <p className="mt-2 text-xs text-gray-400">Plage</p>
+          <ul className="divide-y divide-gray-800">{PLAGES.map((l) => interrupteurLieu(l.id, l.nom))}</ul>
+          <p className="mt-2 text-xs text-gray-500">Un lieu coupé reste coupé tant que tu ne le rallumes pas. Les commandes déjà prises ne bougent pas.</p>
+        </div>
       </div>
     </div>
   );
