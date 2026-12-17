@@ -13,6 +13,7 @@ import { StatistiquesJourApp } from "@/components/patron/statistiques-jour-app";
 import { ClientsApp } from "@/components/patron/clients-app";
 import { PatronTabs } from "@/components/patron/patron-tabs";
 import { EtatSiteApp } from "@/components/patron/etat-site-app";
+import { EtatCaisseApp } from "@/components/patron/etat-caisse-app";
 import { LivraisonActiveApp } from "@/components/patron/livraison-active-app";
 import { JoursFermetureApp } from "@/components/patron/jours-fermeture-app";
 import { RemiseLancementApp } from "@/components/patron/remise-lancement-app";
@@ -22,6 +23,7 @@ import { listerProduitsAdmin } from "@/lib/patron/produits";
 import { calculerMetriquesGroupe } from "@/lib/patron/groupe-metriques";
 import {
   chargerEtatSite,
+  chargerCaisseOuverte,
   chargerJoursFermeture,
   chargerRemiseLancement,
   chargerMessageDuMoment,
@@ -97,6 +99,7 @@ export default async function PatronPage() {
     historiqueTiroir,
     inscriptions,
     depensesInitiales,
+    caisseOuverte,
   ] = await Promise.all([
     listerProduitsAdmin(),
     listerOptionsAdmin("viandes"),
@@ -126,6 +129,7 @@ export default async function PatronPage() {
     listerInscriptions().catch(() => []),
     // Idem pour la table des dépenses : l'onglet affiche un message plutôt que de casser la page.
     chargerDonneesDepenses().then((d) => ({ donnees: d, erreur: null as string | null })).catch(() => ({ donnees: null, erreur: "La table des dépenses n'est pas encore créée (SQL à coller dans Supabase)." as string | null })),
+    chargerCaisseOuverte(),
   ]);
 
   return (
@@ -144,6 +148,9 @@ export default async function PatronPage() {
         </div>
         <div className="flex-1">
           <LivraisonActiveApp actifInitial={livraisonActive} lieuxDesactivesInitiaux={lieuxDesactives} />
+        </div>
+        <div className="flex-1">
+          <EtatCaisseApp ouverteInitiale={caisseOuverte} />
         </div>
       </div>
 

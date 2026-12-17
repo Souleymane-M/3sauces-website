@@ -17,6 +17,7 @@ import {
 import { compterLivraisonsAEncaisser } from "@/lib/encaissements-livraison";
 import { compterCommandesActives } from "@/lib/cuisine/commandes";
 import { chargerCommandePourModification } from "@/lib/caisse/modification";
+import { chargerCaisseOuverte } from "@/lib/patron/parametres";
 
 export const metadata: Metadata = {
   title: "Caisse — 3 Sauces",
@@ -39,7 +40,7 @@ export default async function CaissePage({ searchParams }: CaissePageProps) {
 
   const { modifier } = await searchParams;
 
-  const [produits, viandes, sauces, saveurs, parfums2l, parametres, nbLivraisonsAEncaisser, nbCommandesActives, modification] =
+  const [produits, viandes, sauces, saveurs, parfums2l, parametres, nbLivraisonsAEncaisser, nbCommandesActives, modification, caisseOuverte] =
     await Promise.all([
       produitsCaisse(),
       viandesCaisse(),
@@ -50,6 +51,7 @@ export default async function CaissePage({ searchParams }: CaissePageProps) {
       compterLivraisonsAEncaisser(),
       compterCommandesActives(),
       modifier ? chargerCommandePourModification(modifier) : Promise.resolve(null),
+      chargerCaisseOuverte(),
     ]);
 
   if (modifier && modification?.erreur) {
@@ -109,16 +111,26 @@ export default async function CaissePage({ searchParams }: CaissePageProps) {
         Prise de commande. Le stock/approvisionnement arrive avec le Module 3.
       </p>
       <RappelFondsCaisse />
-      <CaisseApp
-        produits={produits}
-        viandes={viandes}
-        sauces={sauces}
-        saveurs={saveurs}
-        parfums2l={parfums2l}
-        parametres={parametres}
-        nomEmploye={session.nom}
-        commandeExistante={modification?.commande ?? null}
-      />
+      {!caisseOuverte && !modification?.commande ? (
+        <div className="rounded-lg border-2 border-[#8B2020] bg-white p-6 text-center">
+          <p className="text-lg font-bold text-[#8B2020]">Caisse fermée</p>
+          <p className="mt-2 text-sm text-gray-700">
+            Aucune nouvelle vente. Les commandes en cuisine et les encaissements restent accessibles ci-dessus. La caisse
+            se rouvre depuis l’espace Patron ou Équipe.
+          </p>
+        </div>
+      ) : (
+        <CaisseApp
+          produits={produits}
+          viandes={viandes}
+          sauces={sauces}
+          saveurs={saveurs}
+          parfums2l={parfums2l}
+          parametres={parametres}
+          nomEmploye={session.nom}
+          commandeExistante={modification?.commande ?? null}
+        />
+      )}
     </main>
   );
 }

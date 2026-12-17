@@ -13,6 +13,7 @@ import { CaisseApp } from "@/components/caisse/caisse-app";
 import { BandeauFondsCaisse, TiroirCaisseApp } from "@/components/caisse/tiroir-caisse-app";
 import { EncaissementsLivraisonCaisse } from "@/components/caisse/encaissements-livraison-caisse";
 import { EtatSiteApp } from "@/components/patron/etat-site-app";
+import { EtatCaisseApp } from "@/components/patron/etat-caisse-app";
 import { LivraisonActiveApp } from "@/components/patron/livraison-active-app";
 import { ConfirmationPin } from "./confirmation-pin";
 import { FinServiceView } from "./fin-service-view";
@@ -55,6 +56,7 @@ interface Catalogue {
   parfums2l: SaveurCaisse[];
   parametres: ParametresLivraisonPublic;
   livraisonsAEncaisser: LivraisonAEncaisser[];
+  caisseOuverte: boolean;
 }
 
 type Vue = "liste" | "nouvelle_commande" | "modifier_commande" | "encaissements" | "fin_service" | "tiroir";
@@ -361,15 +363,22 @@ export function ComptoirView({ profilId, nom, seuilAlerteMin }: { profilId: stri
           </button>
         </div>
         <BandeauFondsCaisse onOuvrir={() => setVue("tiroir")} />
-        <CaisseApp
-          produits={catalogue.produits}
-          viandes={catalogue.viandes}
-          sauces={catalogue.sauces}
-          saveurs={catalogue.saveurs}
-          parfums2l={catalogue.parfums2l}
-          parametres={catalogue.parametres}
-          nomEmploye={nom}
-        />
+        {catalogue.caisseOuverte ? (
+          <CaisseApp
+            produits={catalogue.produits}
+            viandes={catalogue.viandes}
+            sauces={catalogue.sauces}
+            saveurs={catalogue.saveurs}
+            parfums2l={catalogue.parfums2l}
+            parametres={catalogue.parametres}
+            nomEmploye={nom}
+          />
+        ) : (
+          <EtatCaisseApp
+            ouverteInitiale={false}
+            onChange={(ouverte) => setCatalogue((c) => (c ? { ...c, caisseOuverte: ouverte } : c))}
+          />
+        )}
       </div>
     );
   }
@@ -416,6 +425,12 @@ export function ComptoirView({ profilId, nom, seuilAlerteMin }: { profilId: stri
           </div>
           <div className="flex-1">
             <LivraisonActiveApp actifInitial={catalogue.parametres.livraisonActive} lieuxDesactivesInitiaux={catalogue.parametres.lieuxDesactives} />
+          </div>
+          <div className="flex-1">
+            <EtatCaisseApp
+              ouverteInitiale={catalogue.caisseOuverte}
+              onChange={(ouverte) => setCatalogue((c) => (c ? { ...c, caisseOuverte: ouverte } : c))}
+            />
           </div>
         </div>
       )}

@@ -58,6 +58,34 @@ export async function basculerLivraisonActive(actif: boolean): Promise<void> {
 }
 
 /**
+ * Interrupteur "caisse ouverte/fermée" : fermée, aucune nouvelle vente ne
+ * peut être créée à la caisse (les commandes en cours restent modifiables,
+ * encaissables et à remettre). En cas d'erreur de lecture (colonne pas encore
+ * créée, base momentanément injoignable), la caisse reste ouverte : mieux
+ * vaut vendre que bloquer le comptoir.
+ */
+export async function chargerCaisseOuverte(): Promise<boolean> {
+  const supabase = createServiceSupabaseClient();
+  const { data, error } = await supabase
+    .from("parametres_livraison")
+    .select("caisse_ouverte")
+    .eq("id", true)
+    .single();
+
+  if (error || !data) return true;
+  return data.caisse_ouverte !== false;
+}
+
+export async function basculerCaisseOuverte(ouverte: boolean): Promise<void> {
+  const supabase = createServiceSupabaseClient();
+  const { error } = await supabase.from("parametres_livraison").update({ caisse_ouverte: ouverte }).eq("id", true);
+
+  if (error) {
+    throw new Error(`Impossible de mettre à jour l'état de la caisse : ${error.message}`);
+  }
+}
+
+/**
  * Jours de fermeture hebdomadaire (0 = dimanche ... 6 = samedi) — distincts
  * de `site_ouvert`, qui coupe tout le site ponctuellement. Ceux-ci ne
  * bloquent jamais l'accès au site : ils ne font que restreindre les dates

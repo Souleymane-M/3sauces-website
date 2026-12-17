@@ -9,6 +9,7 @@ import {
 } from "@/lib/caisse/produits";
 import { chargerParametresLivraisonPublics } from "@/lib/commande-publique/parametres";
 import { listerLivraisonsAEncaisser } from "@/lib/encaissements-livraison";
+import { chargerCaisseOuverte } from "@/lib/patron/parametres";
 
 /**
  * Données nécessaires pour reprendre `CaisseApp`/`EncaissementsLivraisonCaisse`
@@ -22,7 +23,7 @@ export async function GET() {
   }
 
   try {
-    const [produits, viandes, sauces, saveurs, parfums2l, parametres, livraisonsAEncaisser] = await Promise.all([
+    const [produits, viandes, sauces, saveurs, parfums2l, parametres, livraisonsAEncaisser, caisseOuverte] = await Promise.all([
       listerProduitsActifs(),
       listerViandesActives(),
       listerSaucesActives(),
@@ -30,8 +31,9 @@ export async function GET() {
       listerParfums2lActifs(),
       chargerParametresLivraisonPublics(),
       listerLivraisonsAEncaisser(),
+      chargerCaisseOuverte(),
     ]);
-    return NextResponse.json({ produits, viandes, sauces, saveurs, parfums2l, parametres, livraisonsAEncaisser });
+    return NextResponse.json({ produits, viandes, sauces, saveurs, parfums2l, parametres, livraisonsAEncaisser, caisseOuverte });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Erreur inconnue.";
     return NextResponse.json({ error: message }, { status: 500 });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
 import { requireRole } from "@/lib/auth/get-session";
+import { chargerCaisseOuverte } from "@/lib/patron/parametres";
 import { normaliserTelephone } from "@/lib/telephone";
 import { resoudreTelephoneClient } from "@/lib/telephone-client";
 import { lireProfilClient } from "@/lib/profil-client";
@@ -628,6 +629,13 @@ export async function POST(request: Request) {
   const session = await requireRole(["employe"]);
   if (!session) {
     return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
+  }
+
+  if (!(await chargerCaisseOuverte())) {
+    return NextResponse.json(
+      { error: "Caisse fermée : aucune nouvelle vente. Elle se rouvre depuis l'espace Patron ou Équipe." },
+      { status: 403 }
+    );
   }
 
   const body = (await request.json().catch(() => null)) as CreerCommandePayload | null;
