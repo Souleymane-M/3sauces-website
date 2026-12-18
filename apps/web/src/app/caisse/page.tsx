@@ -17,7 +17,12 @@ import {
 import { compterLivraisonsAEncaisser } from "@/lib/encaissements-livraison";
 import { compterCommandesActives } from "@/lib/cuisine/commandes";
 import { chargerCommandePourModification } from "@/lib/caisse/modification";
-import { chargerCaisseOuverte } from "@/lib/patron/parametres";
+import { chargerCaisseOuverte, chargerEtatSite, chargerLivraisonActive } from "@/lib/patron/parametres";
+import { chargerLieuxDesactives } from "@/lib/commande-publique/lieux-desactives";
+import { EtatSiteApp } from "@/components/patron/etat-site-app";
+import { EtatCaisseApp } from "@/components/patron/etat-caisse-app";
+import { LivraisonActiveApp } from "@/components/patron/livraison-active-app";
+import { CarteCaisse } from "@/components/caisse/carte-caisse";
 
 export const metadata: Metadata = {
   title: "Caisse — 3 Sauces",
@@ -40,7 +45,7 @@ export default async function CaissePage({ searchParams }: CaissePageProps) {
 
   const { modifier } = await searchParams;
 
-  const [produits, viandes, sauces, saveurs, parfums2l, parametres, nbLivraisonsAEncaisser, nbCommandesActives, modification, caisseOuverte] =
+  const [produits, viandes, sauces, saveurs, parfums2l, parametres, nbLivraisonsAEncaisser, nbCommandesActives, modification, caisseOuverte, siteOuvert, livraisonActive, lieuxDesactives] =
     await Promise.all([
       produitsCaisse(),
       viandesCaisse(),
@@ -52,6 +57,9 @@ export default async function CaissePage({ searchParams }: CaissePageProps) {
       compterCommandesActives(),
       modifier ? chargerCommandePourModification(modifier) : Promise.resolve(null),
       chargerCaisseOuverte(),
+      chargerEtatSite().catch(() => true),
+      chargerLivraisonActive().catch(() => true),
+      chargerLieuxDesactives().catch(() => [] as string[]),
     ]);
 
   if (modifier && modification?.erreur) {
@@ -111,6 +119,22 @@ export default async function CaissePage({ searchParams }: CaissePageProps) {
         Prise de commande. Le stock/approvisionnement arrive avec le Module 3.
       </p>
       <RappelFondsCaisse />
+      {!modification?.commande && (
+        <>
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+            <div className="flex-1">
+              <EtatSiteApp ouvertInitial={siteOuvert} />
+            </div>
+            <div className="flex-1">
+              <LivraisonActiveApp actifInitial={livraisonActive} lieuxDesactivesInitiaux={lieuxDesactives} />
+            </div>
+            <div className="flex-1">
+              <EtatCaisseApp ouverteInitiale={caisseOuverte} />
+            </div>
+          </div>
+          {(session.role === "patron" || session.rolesMetier.includes("produits")) && <CarteCaisse />}
+        </>
+      )}
       {!caisseOuverte && !modification?.commande ? (
         <div className="rounded-lg border-2 border-[#8B2020] bg-white p-6 text-center">
           <p className="text-lg font-bold text-[#8B2020]">Caisse fermée</p>
