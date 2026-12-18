@@ -22,6 +22,8 @@ import { chargerLieuxDesactives } from "@/lib/commande-publique/lieux-desactives
 import { EtatSiteApp } from "@/components/patron/etat-site-app";
 import { EtatCaisseApp } from "@/components/patron/etat-caisse-app";
 import { LivraisonActiveApp } from "@/components/patron/livraison-active-app";
+import { listerProduitsAdmin } from "@/lib/patron/produits";
+import { listerOptionsAdmin } from "@/lib/patron/options";
 import { CarteCaisse } from "@/components/caisse/carte-caisse";
 
 export const metadata: Metadata = {
@@ -61,6 +63,18 @@ export default async function CaissePage({ searchParams }: CaissePageProps) {
       chargerLivraisonActive().catch(() => true),
       chargerLieuxDesactives().catch(() => [] as string[]),
     ]);
+
+  // Carte complète (comme /patron) seulement pour le patron : l'édition des listes de choix lui est réservée.
+  const carte =
+    session.role === "patron" && !modification?.commande
+      ? await Promise.all([
+          listerProduitsAdmin(),
+          listerOptionsAdmin("viandes"),
+          listerOptionsAdmin("sauces"),
+          listerOptionsAdmin("saveurs"),
+          listerOptionsAdmin("parfums2l"),
+        ]).catch(() => null)
+      : null;
 
   if (modifier && modification?.erreur) {
     return (
@@ -132,7 +146,12 @@ export default async function CaissePage({ searchParams }: CaissePageProps) {
               <EtatCaisseApp ouverteInitiale={caisseOuverte} />
             </div>
           </div>
-          {(session.role === "patron" || session.rolesMetier.includes("produits")) && <CarteCaisse />}
+          {(session.role === "patron" || session.rolesMetier.includes("produits")) && (
+            <CarteCaisse
+              produits={carte?.[0]}
+              options={carte ? { viandes: carte[1], sauces: carte[2], saveurs: carte[3], parfums2l: carte[4] } : undefined}
+            />
+          )}
         </>
       )}
       {!caisseOuverte && !modification?.commande ? (
