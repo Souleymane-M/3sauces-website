@@ -1757,6 +1757,8 @@ export function CaisseApp({
             ? "Tu as été déconnecté (session expirée). Recharge la page et retape ton code : ta commande est gardée."
             : (data.error ?? "Échec de l'encaissement.")
         );
+        // Recharge la carte (sans toucher au panier) : un plat épuisé entre-temps apparaît grisé.
+        if (reponse.status === 400) router.refresh();
         return;
       }
       setConfirmation({ commandeId: data.commandeId, montant: data.montant, canal, encaisse: encaisserEffectif });
@@ -1836,6 +1838,7 @@ export function CaisseApp({
       const data = await reponse.json();
       if (!reponse.ok) {
         setErreur(data.error ?? "Échec de la modification.");
+        if (reponse.status === 400) router.refresh();
         return;
       }
       terminerModification();

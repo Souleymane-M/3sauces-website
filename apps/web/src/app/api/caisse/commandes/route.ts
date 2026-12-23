@@ -101,6 +101,25 @@ function validerPaiementsMixte(
 const MAX_LIGNES_PAR_COMMANDE = 2000;
 const MAX_QUANTITE_PAR_LIGNE = 9999;
 
+/**
+ * Après un refus de stock : dit QUEL plat manque et combien il en reste.
+ * `dejaReserve` = quantités de la commande en cours de modification, qui lui restent acquises.
+ */
+async function nommerProduitsEnRupture(
+  supabase: ReturnType<typeof createServiceSupabaseClient>,
+  demandes: Map<string, number>,
+  dejaReserve: Map<string, number> = new Map()
+): Promise<string> {
+  const { data } = await supabase.from("produits").select("id, nom, stock_jour").in("id", [...demandes.keys()]);
+  const manquants = (data ?? []).flatMap((p) => {
+    if (p.stock_jour === null) return [];
+    const disponible = p.stock_jour + (dejaReserve.get(p.id) ?? 0);
+    if ((demandes.get(p.id) ?? 0) <= disponible) return [];
+    return [disponible > 0 ? `« ${p.nom} » : il n'en reste que ${disponible}.` : `« ${p.nom} » est épuisé.`];
+  });
+  return manquants.length > 0 ? manquants.join(" ") : "Un plat du jour vient d'être épuisé.";
+}
+
 /** Levée par `validerLignesCommande` pour toute erreur imputable au client (400) — jamais une erreur serveur. */
 class ErreurValidation extends Error {}
 
@@ -226,8 +245,11 @@ async function validerLignesCommande(
 
   for (const ligneBrute of lignesBrutes as LigneCommandePayload[]) {
     const produit = produitParId.get(ligneBrute.produitId);
-    if (!produit || !produit.actif) {
-      throw new ErreurValidation(`Produit introuvable ou inactif : ${ligneBrute.produitId}`);
+    if (!produit) {
+      throw new ErreurValidation("Un produit du panier n'existe plus dans la carte. Vide le panier et recommence.");
+    }
+    if (!produit.actif) {
+      throw new ErreurValidation(`« ${produit.nom} » n'est plus disponible : retire-le du panier.`);
     }
 
     const quantite = Number(ligneBrute.quantite);
@@ -257,8 +279,9 @@ async function validerLignesCommande(
     if (viandes.length !== produit.nb_viandes_max) {
       throw new ErreurValidation(`${produit.nom} nécessite exactement ${produit.nb_viandes_max} viande(s) sélectionnée(s).`);
     }
-    if (viandes.some((v) => !nomsViandesValides.has(v))) {
-      throw new ErreurValidation(`Viande invalide sur la ligne ${produit.nom}.`);
+    const viandeAbsente = viandes.find((v) => !nomsViandesValides.has(v));
+    if (viandeAbsente !== undefined) {
+      throw new ErreurValidation(`La viande « ${viandeAbsente} » n'est plus disponible : retire la ligne ${produit.nom} du panier et refais-la.`);
     }
 
     // Produit "verrouillé" (ex: Menu Collégien) : la viande envoyée doit
@@ -293,8 +316,9 @@ async function validerLignesCommande(
         throw new ErreurValidation(`Choisis au moins 1 sauce sur ${produit.nom}.`);
       }
     }
-    if (sauces.some((s) => !nomsSaucesValides.has(s))) {
-      throw new ErreurValidation(`Sauce invalide sur la ligne ${produit.nom}.`);
+    const sauceAbsente = sauces.find((s) => !nomsSaucesValides.has(s));
+    if (sauceAbsente !== undefined) {
+      throw new ErreurValidation(`La sauce « ${sauceAbsente} » n'est plus disponible : retire la ligne ${produit.nom} du panier et refais-la.`);
     }
 
     // Saveur (produit vendu directement à la saveur, ex: Canette 33cl) : un
@@ -310,8 +334,9 @@ async function validerLignesCommande(
     // La Boisson 2L a son propre référentiel de parfums, indépendant de
     // `saveurs` (canettes) — cf. lib/patron/options.ts.
     const listeSaveursValides = produit.nom === NOM_PRODUIT_BOISSON_OFFERTE ? nomsParfums2lValides : nomsSaveursValides;
-    if (saveurs.some((s) => !listeSaveursValides.has(s))) {
-      throw new ErreurValidation(`Saveur invalide sur la ligne ${produit.nom}.`);
+    const saveurAbsente = saveurs.find((s) => !listeSaveursValides.has(s));
+    if (saveurAbsente !== undefined) {
+      throw new ErreurValidation(`Le parfum « ${saveurAbsente} » n'est plus disponible : retire la ligne ${produit.nom} du panier et refais-la.`);
     }
 
     // Boisson incluse (Tacos/Barquette/Bowl/Menu Étudiant) : n'a de sens que
@@ -324,7 +349,7 @@ async function validerLignesCommande(
       const eauAutorisee = boissonIncluse === NOM_EAU_FORMULE_PLAT && produit.categorie === "plat_du_jour" && produit.canette_incluse;
       const est50cl = boissons50cl.some((b) => b.nom === boissonIncluse);
       if (!eauAutorisee && !est50cl && !nomsSaveursValides.has(boissonIncluse)) {
-        throw new ErreurValidation(`Saveur de canette invalide sur la ligne ${produit.nom}.`);
+        throw new ErreurValidation(`La boisson « ${boissonIncluse} » n'est plus disponible : retire la ligne ${produit.nom} du panier et refais-la.`);
       }
     }
 
@@ -421,8 +446,10 @@ async function validerLignesCommande(
     if (viandesSupplementaires.length > 0 || saucesSupplementaires.length > 0) {
       if (produit.categorie !== "snacking") throw new ErreurValidation(`Suppléments non proposés sur ${produit.nom}.`);
       if (viandesSupplementaires.length > 20 || saucesSupplementaires.length > 20) throw new ErreurValidation(`Trop de suppléments sur ${produit.nom}.`);
-      if (viandesSupplementaires.some((v) => typeof v !== "string" || !nomsViandesValides.has(v))) throw new ErreurValidation(`Viande supplémentaire invalide sur ${produit.nom}.`);
-      if (saucesSupplementaires.some((v) => typeof v !== "string" || !nomsSaucesValides.has(v))) throw new ErreurValidation(`Sauce supplémentaire invalide sur ${produit.nom}.`);
+      const viandeEnPlusAbsente = viandesSupplementaires.find((v) => typeof v !== "string" || !nomsViandesValides.has(v));
+      if (viandeEnPlusAbsente !== undefined) throw new ErreurValidation(`La viande en plus « ${String(viandeEnPlusAbsente)} » n'est plus disponible : retire la ligne ${produit.nom} du panier et refais-la.`);
+      const sauceEnPlusAbsente = saucesSupplementaires.find((v) => typeof v !== "string" || !nomsSaucesValides.has(v));
+      if (sauceEnPlusAbsente !== undefined) throw new ErreurValidation(`La sauce en plus « ${String(sauceEnPlusAbsente)} » n'est plus disponible : retire la ligne ${produit.nom} du panier et refais-la.`);
       if (viandesSupplementaires.length > 0 && prixViandeSupplementaire === null) throw new ErreurValidation("La viande supplémentaire n'est pas disponible.");
       if (saucesSupplementaires.length > 0 && prixSauceSupplementaire === null) throw new ErreurValidation("La sauce supplémentaire n'est pas disponible.");
     }
@@ -871,10 +898,8 @@ export async function POST(request: Request) {
       items: [...stockAVerifier.entries()].map(([produitId, quantite]) => ({ produitId, quantite })),
     });
     if (erreurStock) {
-      return NextResponse.json(
-        { error: "Un plat du jour de cette commande n'est plus disponible en quantité suffisante — vérifie le panier." },
-        { status: 400 }
-      );
+      const manquants = await nommerProduitsEnRupture(supabase, stockAVerifier);
+      return NextResponse.json({ error: `${manquants} Retire-le du panier ou baisse la quantité.` }, { status: 400 });
     }
   }
 
@@ -1328,10 +1353,8 @@ export async function PATCH(request: Request) {
       nouveaux: [...nouveauxAVerifier.entries()].map(([produitId, quantite]) => ({ produitId, quantite })),
     });
     if (erreurStock) {
-      return NextResponse.json(
-        { error: "Un plat du jour de cette nouvelle composition n'est plus disponible en quantité suffisante." },
-        { status: 400 }
-      );
+      const manquants = await nommerProduitsEnRupture(supabase, nouveauxAVerifier, anciensAVerifier);
+      return NextResponse.json({ error: `${manquants} Retire-le de la commande ou baisse la quantité.` }, { status: 400 });
     }
   }
 
