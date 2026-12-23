@@ -1,3 +1,5 @@
+import { debutTranche, messageCreneauFerme, trancheFermee } from "@/lib/commande-publique/creneaux-fermes";
+import { chargerCreneauxFermes } from "@/lib/commande-publique/creneaux-fermes-base";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
@@ -781,6 +783,12 @@ export async function POST(request: Request) {
       adresse = composee;
     } else {
       adresse = (body.adresse ?? "").trim();
+    }
+
+    const lieuDuCreneau = lieuDeLAdresse(adresse);
+    const tranche = debutTranche(creneauHeure, parametres.heure_fin);
+    if (trancheFermee(await chargerCreneauxFermes(supabase), lieuDuCreneau?.id ?? null, tranche)) {
+      return NextResponse.json({ error: messageCreneauFerme(tranche, lieuDuCreneau?.nom ?? null) }, { status: 400 });
     }
 
     if (!adresse) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { FAMILLES_BOISSON } from "@/lib/boissons";
-import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { suivreClic, suivreEvenement, suivrePresence, suivreProduitVu, suivreTemps, suivreVisiteDetaillee } from "@/lib/suivi/client";
 import type { EtapeVisiteur } from "@/lib/suivi/types";
 import { useRouter } from "next/navigation";
@@ -33,6 +33,7 @@ import {
   dateMayotteIso,
   heureActuelleMayotteMinutes,
 } from "@/lib/commande-publique/creneau";
+import { debutTranche, libelleTranche, phraseTranche, sansCreneauxFermes, trancheFermee, tranchesDeLaJournee } from "@/lib/commande-publique/creneaux-fermes";
 import {
   SEUIL_GROUPE_4_MONTANT,
   NOM_PRODUIT_BOISSON_OFFERTE,
@@ -43,7 +44,7 @@ import { FooterLegal } from "@/components/legal/footer-legal";
 import { PlanAcces } from "@/components/commande-publique/plan-acces";
 import { ConfigurateurNouveau } from "./configurateur-nouveau";
 import { SaveurModalPublique } from "./saveur-modal-publique";
-import { LIEUX_PRINCIPAUX, PLAGES, VILLAGES, creneauxLivraisonPossibles, libelleCreneauLieu, lieuPrincipalDeAdresse, lieuOuvert, minimumLivraison, nomsLieux, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
+import { LIEUX_PRINCIPAUX, PLAGES, VILLAGES, creneauxLivraisonPossibles, lieuPrincipalDeAdresse, lieuOuvert, minimumLivraison, nomsLieux, trouverLieu } from "@/lib/commande-publique/lieux-livraison";
 import { CreneauPicker } from "./creneau-picker";
 import { DatePicker } from "./date-picker";
 import { CarteFidelite } from "./carte-fidelite";
@@ -444,12 +445,18 @@ export function CommandeNouvelleApp({
   const [dernierLieu, setDernierLieu] = useState<{ lieuId: string; precision: string } | null>(null);
   const lieu = trouverLieu(lieuId);
   const [dateCommande, setDateCommande] = useState(() => datesOuvertes[0] ?? aujourdHui);
+  /** Heures de livraison proposables pour un lieu : règles du lieu, moins les créneaux fermés par l'équipe. */
+  const possiblesLivraison = useCallback(
+    (tous: string[], date: string, pour: ReturnType<typeof trouverLieu>) =>
+      sansCreneauxFermes(creneauxLivraisonPossibles(tous, date, pour), parametres.creneauxFermes, pour?.id ?? null, parametres.heureFin),
+    [parametres.creneauxFermes, parametres.heureFin]
+  );
   const creneauxValides = useMemo(
     () => {
       const tous = creneauxPourDate(dateCommande, parametres.heureDebut, parametres.heureFin);
-      return canal === "livraison" ? creneauxLivraisonPossibles(tous, dateCommande, lieu) : tous;
+      return canal === "livraison" ? possiblesLivraison(tous, dateCommande, lieu) : tous;
     },
-    [dateCommande, parametres.heureDebut, parametres.heureFin, canal, lieu]
+    [dateCommande, parametres.heureDebut, parametres.heureFin, canal, lieu, possiblesLivraison]
   );
   const [creneauHeure, setCreneauHeure] = useState(() => creneauxValides[0] ?? "");
   // Le client choisit lui-même : « dès que possible » ou une heure précise — jamais présélectionné.
@@ -772,7 +779,7 @@ export function CommandeNouvelleApp({
   function changerDate(nouvelleDate: string) {
     setDateCommande(nouvelleDate);
     const tousCreneaux = creneauxPourDate(nouvelleDate, parametres.heureDebut, parametres.heureFin);
-    const creneaux = canal === "livraison" ? creneauxLivraisonPossibles(tousCreneaux, nouvelleDate, lieu) : tousCreneaux;
+    const creneaux = canal === "livraison" ? possiblesLivraison(tousCreneaux, nouvelleDate, lieu) : tousCreneaux;
     setCreneauHeure(creneaux.includes(creneauHeure) ? creneauHeure : (creneaux[0] ?? ""));
     if (nouvelleDate !== aujourdHui) setModePaiement("stripe");
   }
@@ -1001,12 +1008,16 @@ export function CommandeNouvelleApp({
   function changerLieu(nouveauId: string) {
     setLieuId(nouveauId);
     const nouveauLieu = trouverLieu(nouveauId);
-    const possibles = creneauxLivraisonPossibles(
+    const possibles = possiblesLivraison(
       creneauxPourDate(dateCommande, parametres.heureDebut, parametres.heureFin),
       dateCommande,
       nouveauLieu
     );
-    if (!possibles.includes(creneauHeure) || quand === "asap") setCreneauHeure(possibles[0] ?? "");
+    if (!possibles.includes(creneauHeure) || quand === "asap") {
+      setCreneauHeure(possibles[0] ?? "");
+      // Jamais déplacer en silence l'heure choisie par le client : il la rechoisit.
+      if (quand === "heure") setQuand(null);
+    }
   }
 
   /** « Dès que possible » : premier créneau de la première date ouverte. */
@@ -1017,7 +1028,7 @@ export function CommandeNouvelleApp({
     for (const d of datesOuvertes.length > 0 ? datesOuvertes : [aujourdHui]) {
       const tous = creneauxPourDate(d, parametres.heureDebut, parametres.heureFin);
       // Livraison : seule la restriction exceptionnelle éventuelle s'applique (plus de délai minimum).
-      possibles = canal === "livraison" ? creneauxLivraisonPossibles(tous, d, lieu) : tous;
+      possibles = canal === "livraison" ? possiblesLivraison(tous, d, lieu) : tous;
       date = d;
       if (possibles.length > 0) break;
     }
@@ -2441,12 +2452,15 @@ export function CommandeNouvelleApp({
                       if (dernierLieu.precision) setAdresse(dernierLieu.precision);
                     }
                     if (valeur === "livraison") {
-                      const possibles = creneauxLivraisonPossibles(
+                      const possibles = possiblesLivraison(
                         creneauxPourDate(dateCommande, parametres.heureDebut, parametres.heureFin),
                         dateCommande,
                         lieu
                       );
-                      if (!possibles.includes(creneauHeure)) setCreneauHeure(possibles[0] ?? "");
+                      if (!possibles.includes(creneauHeure)) {
+                        setCreneauHeure(possibles[0] ?? "");
+                        if (quand === "heure") setQuand(null);
+                      }
                     }
                   }}
                   disabled={valeur === "livraison" && !livraisonPossible}
@@ -2549,8 +2563,8 @@ export function CommandeNouvelleApp({
                 <span className="block text-sm font-semibold text-gray-800">
                   {libelleQuand}
                   {creneauHeure
-                    ? canal === "livraison" && lieu?.creneaux
-                      ? ` ${libelleCreneauLieu(lieu, creneauHeure)}`
+                    ? canal === "livraison"
+                      ? ` ${phraseTranche(debutTranche(creneauHeure, parametres.heureFin))}`
                       : ` à partir de ${creneauHeure}`
                     : ""}
                 </span>
@@ -2568,26 +2582,28 @@ export function CommandeNouvelleApp({
                 }}
                 label={canal === "livraison" ? "Date de livraison souhaitée" : "Date de retrait souhaitée"}
               />
-              {canal === "livraison" && lieu?.creneaux ? (
+              {canal === "livraison" ? (
                 <div>
-                  <p className="text-xs text-gray-700">Créneau de livraison — {lieu.nom}</p>
-                  <div className="mt-1 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {lieu.creneaux.map((c) => {
-                      const dispo = creneauxValides.includes(c);
+                  <p className="text-xs text-gray-700">Créneau de livraison{lieu ? ` — ${lieu.nom}` : ""}</p>
+                  <div className="mt-1 grid grid-cols-3 gap-2">
+                    {tranchesDeLaJournee(parametres.heureDebut, parametres.heureFin).map((t) => {
+                      const premiere = creneauxValides.find((c) => debutTranche(c, parametres.heureFin) === t);
+                      const ferme = trancheFermee(parametres.creneauxFermes, lieu?.id ?? null, t);
+                      const choisi = quand === "heure" && !!creneauHeure && debutTranche(creneauHeure, parametres.heureFin) === t;
                       return (
                         <button
-                          key={c}
+                          key={t}
                           type="button"
-                          disabled={!dispo}
+                          disabled={!premiere}
                           onClick={() => {
                             setQuand("heure");
-                            setCreneauHeure(c);
+                            setCreneauHeure(premiere!);
                           }}
-                          className={`rounded-lg border-2 px-3 py-3 text-base font-extrabold disabled:opacity-30 ${
-                            creneauHeure === c && dispo ? "border-[#8B2020] bg-[#8B2020] text-white" : "border-gray-400 bg-white text-gray-900"
+                          className={`rounded-lg border-2 px-1 py-3 text-sm font-extrabold disabled:opacity-30 ${ferme ? "line-through" : ""} ${
+                            choisi && premiere ? "border-[#8B2020] bg-[#8B2020] text-white" : "border-gray-400 bg-white text-gray-900"
                           }`}
                         >
-                          {libelleCreneauLieu(lieu, c)}
+                          {libelleTranche(t)}
                         </button>
                       );
                     })}
@@ -2601,7 +2617,7 @@ export function CommandeNouvelleApp({
                     setQuand("heure");
                     setCreneauHeure(c);
                   }}
-                  label={canal === "livraison" ? "Créneau de livraison souhaité" : "Heure de passage souhaitée"}
+                  label="Heure de passage souhaitée"
                 />
               )}
             </div>

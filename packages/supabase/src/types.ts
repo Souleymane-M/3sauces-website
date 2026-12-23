@@ -475,6 +475,7 @@ export interface Database {
           livraison_active: boolean;
           /** Ids des lieux de livraison désactivés (migration 20261203120000). */
           lieux_livraison_desactives: string[];
+          creneaux_livraison_fermes: string[];
           caisse_ouverte: boolean;
           updated_at: string;
         };
@@ -491,6 +492,7 @@ export interface Database {
           message_moment_actif?: boolean;
           livraison_active?: boolean;
           lieux_livraison_desactives?: string[];
+          creneaux_livraison_fermes?: string[];
           caisse_ouverte?: boolean;
         };
         Update: Partial<Database["public"]["Tables"]["parametres_livraison"]["Insert"]>;

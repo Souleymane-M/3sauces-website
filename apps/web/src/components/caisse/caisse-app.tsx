@@ -1,5 +1,6 @@
 "use client";
 
+import { sansCreneauxFermes } from "@/lib/commande-publique/creneaux-fermes";
 import { MessageErreur } from "@/components/message-erreur";
 import { ProfilClientChoix } from "@/components/profil-client-choix";
 import { PROFILS_CLIENT, type ProfilClient } from "@/lib/profil-client";
@@ -503,7 +504,13 @@ export function CaisseApp({
   // souhaité" pour la livraison) ; adresse/zone restent propres à la
   // livraison. Voir `infosClientIncompletes` plus bas pour les champs
   // réellement obligatoires (moins stricts qu'au site public).
-  const creneauxValides = useMemo(() => {
+  const [adresse, setAdresse] = useState(() => commandeExistante?.adresse ?? "");
+  /** En livraison, retire les heures des créneaux fermés (partout, ou pour le lieu écrit dans l'adresse). */
+  const ouvertes = (heures: string[]) =>
+    canal === "livraison"
+      ? sansCreneauxFermes(heures, parametres.creneauxFermes, TOUS_LES_LIEUX.find((l) => adresse.trim().startsWith(l.nom))?.id ?? null, parametres.heureFin)
+      : heures;
+  const creneauxProposes = useMemo(() => {
     const toutes = creneauxPourDate(dateCommande, parametres.heureDebut, parametres.heureFin);
     // Après la fermeture, il ne reste aucun créneau à venir : on garde le dernier créneau de la journée.
     const dernier = genererCreneaux(parametres.heureDebut, parametres.heureFin).at(-1);
@@ -513,6 +520,8 @@ export function CaisseApp({
       ? [creneauOrigine, ...base]
       : base;
   }, [dateCommande, parametres.heureDebut, parametres.heureFin, creneauOrigine, dateOrigine]);
+  // Le créneau d'origine d'une commande modifiée reste proposé même s'il a été fermé depuis.
+  const creneauxValides = creneauxProposes.filter((c) => (c === creneauOrigine && dateCommande === dateOrigine) || ouvertes([c]).length > 0);
   const [creneauHeure, setCreneauHeure] = useState(
     () => commandeExistante?.creneauHeure || prochainCreneauValide(creneauxValides)
   );
@@ -556,14 +565,13 @@ export function CaisseApp({
     setDateCommande(nouvelleDate);
     const toutesCreneaux = creneauxPourDate(nouvelleDate, parametres.heureDebut, parametres.heureFin);
     const dernierCreneau = genererCreneaux(parametres.heureDebut, parametres.heureFin).at(-1);
-    const creneaux = toutesCreneaux.length === 0 && dernierCreneau ? [dernierCreneau] : [...toutesCreneaux];
+    const creneaux = ouvertes(toutesCreneaux.length === 0 && dernierCreneau ? [dernierCreneau] : [...toutesCreneaux]);
     if (nouvelleDate === dateOrigine && creneauOrigine) creneaux.unshift(creneauOrigine);
     setCreneauHeure(creneaux.includes(creneauHeure) ? creneauHeure : (creneaux[0] ?? ""));
   }
   const [nom, setNom] = useState(() => commandeExistante?.nom ?? "");
   const [prenom, setPrenom] = useState(() => commandeExistante?.prenom ?? "");
   const [email, setEmail] = useState("");
-  const [adresse, setAdresse] = useState(() => commandeExistante?.adresse ?? "");
   const [zone, setZone] = useState(() => commandeExistante?.zone ?? parametres.zonesActives[0] ?? "");
 
   /** Vrai dès que quoi que ce soit a été saisi pour la commande en cours — sert à décider si on doit la mettre de côté automatiquement avant d'en reprendre une autre. */
@@ -2671,6 +2679,9 @@ export function CaisseApp({
                       setAdresse(choisi ? (choisi.village ? `${choisi.nom} — ` : choisi.nom) : "");
                       // Lieu à créneaux fixes : on retombe sur son premier créneau si l'heure actuelle n'en fait pas partie.
                       if (choisi?.creneaux && !choisi.creneaux.includes(creneauHeure)) setCreneauHeure(choisi.creneaux[0]);
+                      // Heure fermée pour ce lieu : on passe à la première heure encore ouverte.
+                      const pourCeLieu = sansCreneauxFermes(creneauxProposes, parametres.creneauxFermes, choisi?.id ?? null, parametres.heureFin);
+                      if (pourCeLieu.length > 0 && !pourCeLieu.includes(creneauHeure)) setCreneauHeure(prochainCreneauValide(pourCeLieu));
                     }}
                     className="mt-1 w-full rounded border border-gray-300 bg-white p-2 text-sm text-gray-900"
                   >
@@ -2733,7 +2744,7 @@ export function CaisseApp({
                   const dernier = genererCreneaux(parametres.heureDebut, parametres.heureFin).at(-1);
                   const liste = aujourdhuiCreneaux.length > 0 ? aujourdhuiCreneaux : dernier ? [dernier] : [];
                   setDateCommande(aujourdHui);
-                  setCreneauHeure(prochainCreneauValide(liste));
+                  setCreneauHeure(prochainCreneauValide(ouvertes(liste)));
                 }}
                 className={`w-full rounded-xl border-2 px-4 py-3 text-left text-base font-extrabold ${
                   dateCommande === aujourdHui && creneauHeure === prochainCreneauValide(creneauxValides)

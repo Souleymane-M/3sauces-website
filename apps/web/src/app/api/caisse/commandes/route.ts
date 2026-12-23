@@ -1,3 +1,5 @@
+import { debutTranche, messageCreneauFerme, trancheFermee } from "@/lib/commande-publique/creneaux-fermes";
+import { chargerCreneauxFermes } from "@/lib/commande-publique/creneaux-fermes-base";
 import { NextResponse } from "next/server";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
 import { requireRole } from "@/lib/auth/get-session";
@@ -826,6 +828,10 @@ export async function POST(request: Request) {
     if (lieuCaisse && (await chargerLieuxDesactives(supabase)).includes(lieuCaisse.id)) {
       return NextResponse.json({ error: messageLieuIndisponible(lieuCaisse.nom) }, { status: 400 });
     }
+    const tranche = debutTranche(creneauHeure, parametres.heure_fin);
+    if (trancheFermee(await chargerCreneauxFermes(supabase), lieuCaisse?.id ?? null, tranche)) {
+      return NextResponse.json({ error: messageCreneauFerme(tranche, lieuCaisse?.nom ?? null) }, { status: 400 });
+    }
   }
 
   const nbTamponsDemandes = typeof body.nbTampons === "number" ? Math.floor(body.nbTampons) : 0;
@@ -1209,6 +1215,14 @@ export async function PATCH(request: Request) {
   const heureSouhaitee = construireHeureSouhaiteeUtc(creneauHeure, dateCommande);
   if (!heureSouhaitee) {
     return NextResponse.json({ error: "Créneau horaire invalide." }, { status: 400 });
+  }
+  // Créneau fermé : refusé seulement si l'heure change ou si la commande devient une livraison (une commande déjà prise ne bouge pas).
+  if (body.canal === "livraison" && (!creneauInchange || commandeExistante.canal !== "livraison")) {
+    const lieuModifie = lieuDeLAdresse((body.adresse ?? "").trim());
+    const tranche = debutTranche(creneauHeure, parametres.heure_fin);
+    if (trancheFermee(await chargerCreneauxFermes(supabase), lieuModifie?.id ?? null, tranche)) {
+      return NextResponse.json({ error: messageCreneauFerme(tranche, lieuModifie?.nom ?? null) }, { status: 400 });
+    }
   }
 
   let validation;

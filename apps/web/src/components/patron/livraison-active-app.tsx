@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { CreneauxLivraisonApp } from "./creneaux-livraison-app";
 import { LIEUX_PRINCIPAUX, PLAGES, VILLAGES } from "@/lib/commande-publique/lieux-livraison";
 
 interface LivraisonActiveAppProps {
@@ -129,6 +130,7 @@ export function LivraisonActiveApp({ actifInitial, lieuxDesactivesInitiaux = [] 
           <p className="mt-2 text-xs text-gray-500">Un lieu coupé reste coupé tant que tu ne le rallumes pas. Les commandes déjà prises ne bougent pas.</p>
         </div>
       </div>
+      <CreneauxLivraisonApp />
     </div>
   );
 }

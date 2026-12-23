@@ -153,6 +153,8 @@ export interface ParametresLivraisonPublic {
   livraisonActive: boolean;
   /** Ids des lieux de livraison coupés un par un (voir lieux-livraison.ts) ; l'interrupteur général reste prioritaire. */
   lieuxDesactives: string[];
+  /** Créneaux de livraison fermés (voir creneaux-fermes.ts). */
+  creneauxFermes: string[];
   /** Jours de fermeture hebdomadaire (0 = dimanche ... 6 = samedi), configurés depuis /patron. */
   joursFermeture: number[];
   /** Remise de lancement (-2€ dès 10€) active aujourd'hui — dates configurées depuis /patron. */

@@ -4,6 +4,7 @@ import type { ParametresLivraisonPublic } from "./types";
 import { dateMayotteIso } from "./creneau";
 import { remiseLancementActive } from "./remise-lancement";
 import { chargerLieuxDesactives } from "./lieux-desactives";
+import { chargerCreneauxFermes } from "./creneaux-fermes-base";
 
 /**
  * Paramètres de livraison (créneaux, minimum de commande, zones autorisées),
@@ -48,6 +49,7 @@ export async function chargerParametresLivraisonPublics(): Promise<ParametresLiv
     siteOuvert: parametres.site_ouvert,
     livraisonActive: parametres.livraison_active,
     lieuxDesactives: await chargerLieuxDesactives(supabase),
+    creneauxFermes: await chargerCreneauxFermes(supabase),
     joursFermeture: parametres.jours_fermeture,
     remiseLancementActive: remiseActive,
     remiseLancementFinLibelle: remiseActive

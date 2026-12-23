@@ -1,3 +1,4 @@
+import { debutTranche, phraseTranche } from "@/lib/commande-publique/creneaux-fermes";
 import { ViderPanier } from "@/components/commande-publique/vider-panier";
 import Link from "next/link";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
@@ -67,6 +68,13 @@ export default async function CommandeConfirmeePage({ searchParams }: CommandeCo
     }
     if (data?.heure_souhaitee) {
       libelleHeure = formaterHeureSouhaitee(data.heure_souhaitee);
+      if (estLivraison) {
+        const heureMayotte = new Intl.DateTimeFormat("fr-FR", { timeZone: "Indian/Mayotte", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
+          new Date(data.heure_souhaitee)
+        );
+        // « à 11h30 » / « le lundi … à 11:30 » devient « … entre 11h30 et 12h ». La fin de service (15h) appartient au dernier créneau.
+        libelleHeure = libelleHeure.replace(/à \d{2}[:h]\d{2}$/, phraseTranche(debutTranche(heureMayotte, "15:00")));
+      }
     }
 
     // Points de fidélité : gagnés (si le paiement est déjà passé) ou à venir (dès qu'il est payé), et solde actuel.
