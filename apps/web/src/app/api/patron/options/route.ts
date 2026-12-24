@@ -6,7 +6,7 @@ import { estTypeOptionValide } from "@/lib/patron/options-types";
 const UNITES_VALIDES = new Set(["grammes", "pieces"]);
 
 export async function GET(request: Request) {
-  const session = await requireRole(["patron"]);
+  const session = await requireRole(["employe"]);
   if (!session) {
     return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
   }
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const session = await requireRole(["patron"]);
+  const session = await requireRole(["employe"]);
   if (!session) {
     return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
   }
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const session = await requireRole(["patron"]);
+  const session = await requireRole(["employe"]);
   if (!session) {
     return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
   }
@@ -93,7 +93,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const session = await requireRole(["patron"]);
+  const session = await requireRole(["employe"]);
   if (!session) {
     return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
   }

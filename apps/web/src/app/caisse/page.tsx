@@ -64,9 +64,9 @@ export default async function CaissePage({ searchParams }: CaissePageProps) {
       chargerLieuxDesactives().catch(() => [] as string[]),
     ]);
 
-  // Carte complète (comme /patron) seulement pour le patron : l'édition des listes de choix lui est réservée.
+  // Carte complète (comme /patron) pour toute personne connectée à la caisse (demande du patron, 2026-12-24).
   const carte =
-    session.role === "patron" && !modification?.commande
+    !modification?.commande
       ? await Promise.all([
           listerProduitsAdmin(),
           listerOptionsAdmin("viandes"),
@@ -146,12 +146,10 @@ export default async function CaissePage({ searchParams }: CaissePageProps) {
               <EtatCaisseApp ouverteInitiale={caisseOuverte} />
             </div>
           </div>
-          {(session.role === "patron" || session.rolesMetier.includes("produits")) && (
-            <CarteCaisse
-              produits={carte?.[0]}
-              options={carte ? { viandes: carte[1], sauces: carte[2], saveurs: carte[3], parfums2l: carte[4] } : undefined}
-            />
-          )}
+          <CarteCaisse
+            produits={carte?.[0]}
+            options={carte ? { viandes: carte[1], sauces: carte[2], saveurs: carte[3], parfums2l: carte[4] } : undefined}
+          />
         </>
       )}
       {!caisseOuverte && !modification?.commande ? (
