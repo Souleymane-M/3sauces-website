@@ -129,6 +129,9 @@ export function ConnexionCompteApp() {
           <button type="button" onClick={() => { setMode("lien"); setErreur(null); }} className="mt-4 w-full text-center text-sm font-semibold text-[#8B2020] underline">
             Créer mon compte · Mot de passe oublié
           </button>
+          <a href="/devis" className="mt-4 block rounded-lg border-2 border-[#8B2020] py-3 text-center text-base font-bold text-[#8B2020]">
+            Faire un devis (sans compte)
+          </a>
         </>
       ) : (
         <>

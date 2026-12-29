@@ -1,3 +1,4 @@
+import { encaisseDevis } from "@/lib/devis/encaissements";
 import "server-only";
 import { modeGlobalDepuisPaiements } from "@/lib/libelle-paiement";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
@@ -256,8 +257,8 @@ export async function calculerEncaissementsJour(): Promise<EncaissementsJour> {
 
   const parMode = new Map((data ?? []).map((r) => [r.mode, r.total as number]));
   return {
-    especes: parMode.get("especes") ?? 0,
-    cb: parMode.get("cb") ?? 0,
+    especes: (parMode.get("especes") ?? 0) + (await encaisseDevis("especes")),
+    cb: (parMode.get("cb") ?? 0) + (await encaisseDevis("cb")),
   };
 }
 

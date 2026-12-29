@@ -1,6 +1,7 @@
 import "server-only";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
 import { ajouterJoursIso, dateMayotteIso, plageJourMayotteUtc } from "@/lib/commande-publique/creneau";
+import { encaisseDevis } from "@/lib/devis/encaissements";
 import { totalBilletage, type EtatTiroir, type MouvementCaisse } from "./tiroir-types";
 
 type Ligne = {
@@ -95,6 +96,8 @@ export async function calculerEspecesEncaissees(date: string): Promise<EspecesAt
     if (c.mode_paiement === "especes") encaisse += Number(c.montant);
     else mixteSansDetail += 1;
   }
+  // Les espèces reçues pour des devis sont dans le même tiroir.
+  encaisse += await encaisseDevis("especes", date);
   return { encaisseEspeces: Math.round(encaisse * 100) / 100, mixteSansDetail };
 }
 

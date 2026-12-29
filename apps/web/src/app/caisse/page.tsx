@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { nombreDevisNonSoldes } from "@/lib/devis/devis";
 import { requireRole } from "@/lib/auth/get-session";
 import { PinPad } from "@/components/auth/pin-pad";
 import { LogoutButton } from "@/components/auth/logout-button";
@@ -46,6 +47,7 @@ export default async function CaissePage({ searchParams }: CaissePageProps) {
   }
 
   const { modifier } = await searchParams;
+  const nbDevis = await nombreDevisNonSoldes().catch(() => 0);
 
   const [produits, viandes, sauces, saveurs, parfums2l, parametres, nbLivraisonsAEncaisser, nbCommandesActives, modification, caisseOuverte, siteOuvert, livraisonActive, lieuxDesactives] =
     await Promise.all([
@@ -108,6 +110,10 @@ export default async function CaissePage({ searchParams }: CaissePageProps) {
                 {nbCommandesActives}
               </span>
             )}
+          </Link>
+          <Link href="/caisse/devis" className="flex items-center gap-2 rounded bg-[#8B2020] px-4 py-2 text-sm font-semibold text-white shadow-sm">
+            Devis
+            {nbDevis > 0 && <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-[#8B2020]">{nbDevis}</span>}
           </Link>
           <Link
             href="/caisse/tiroir"

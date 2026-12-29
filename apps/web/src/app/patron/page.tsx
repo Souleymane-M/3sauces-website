@@ -55,6 +55,9 @@ import { listerInscriptions } from "@/lib/patron/inscriptions";
 import { DepensesApp } from "@/components/patron/depenses-app";
 import { chargerDonneesDepenses, moisCourantMayotte } from "@/lib/patron/depenses";
 import { dateMayotteIso } from "@/lib/commande-publique/creneau";
+import { chargerRib, devisCommandes, lieuxAvecFrais } from "@/lib/devis/devis";
+import { DevisEquipeApp } from "@/components/devis/devis-equipe-app";
+import { DevisReglagesApp } from "@/components/devis/devis-reglages-app";
 
 export const dynamic = "force-dynamic";
 
@@ -100,6 +103,7 @@ export default async function PatronPage() {
     inscriptions,
     depensesInitiales,
     caisseOuverte,
+    donneesDevis,
   ] = await Promise.all([
     listerProduitsAdmin(),
     listerOptionsAdmin("viandes"),
@@ -130,6 +134,8 @@ export default async function PatronPage() {
     // Idem pour la table des dépenses : l'onglet affiche un message plutôt que de casser la page.
     chargerDonneesDepenses().then((d) => ({ donnees: d, erreur: null as string | null })).catch(() => ({ donnees: null, erreur: "La table des dépenses n'est pas encore créée (SQL à coller dans Supabase)." as string | null })),
     chargerCaisseOuverte(),
+    // Ne jamais casser tout /patron si les tables des devis ne sont pas encore créées.
+    Promise.all([devisCommandes(), chargerRib(), lieuxAvecFrais()]).catch(() => null),
   ]);
 
   return (
@@ -191,6 +197,18 @@ export default async function PatronPage() {
             id: "whatsapp",
             label: "WhatsApp du jour",
             contenu: <WhatsappJourApp />,
+          },
+          {
+            id: "devis",
+            label: "Devis",
+            contenu: donneesDevis ? (
+              <div className="space-y-4">
+                <DevisEquipeApp devis={donneesDevis[0]} />
+                <DevisReglagesApp rib={donneesDevis[1]} lieux={donneesDevis[2]} />
+              </div>
+            ) : (
+              <p>Les devis ne sont pas encore prêts (SQL à coller dans Supabase).</p>
+            ),
           },
           {
             id: "caisse",

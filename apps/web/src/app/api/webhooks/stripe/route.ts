@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
 import { notifierPaiementConfirme } from "@/lib/notifications/paiement";
 import { annulerCommande } from "@/lib/cuisine/commandes";
+import { enregistrerPaiementDevis } from "@/lib/devis/devis";
 
 const NOM_PROFIL_SYSTEME = "Système (nettoyage automatique)";
 
@@ -26,6 +27,21 @@ export async function POST(request: Request) {
   } catch (erreur) {
     console.error("[/api/webhooks/stripe] signature invalide :", erreur);
     return NextResponse.json({ error: "Signature invalide." }, { status: 400 });
+  }
+
+  // Paiement d'un devis : noté à part, sans toucher aux commandes. Une session expirée ne change rien.
+  const devisId = (evenement.data.object as Stripe.Checkout.Session).metadata?.devis_id;
+  if (devisId && evenement.type.startsWith("checkout.session.")) {
+    const session = evenement.data.object as Stripe.Checkout.Session;
+    if (evenement.type === "checkout.session.completed" && session.payment_status === "paid") {
+      try {
+        await enregistrerPaiementDevis(devisId, (session.amount_total ?? 0) / 100, "carte", session.id, null);
+      } catch (e) {
+        console.error("[/api/webhooks/stripe] paiement de devis non noté :", devisId, e);
+        return NextResponse.json({ error: "Erreur serveur." }, { status: 500 });
+      }
+    }
+    return NextResponse.json({ received: true });
   }
 
   if (evenement.type === "checkout.session.completed") {

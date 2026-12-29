@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { AccueilClient } from "@/lib/compte/compte";
 import { InfosCompteApp } from "./infos-compte";
+import { euros, reste as resteDevis, type Devis } from "@/lib/devis/types";
 
 const LIBELLE_STATUT: Record<string, string> = {
   en_attente: "Reçue",
@@ -19,7 +20,7 @@ function dateCourte(iso: string): string {
 }
 
 /** Accueil de l'espace client : points de fidélité, récompense, commandes et re-commande en un clic. */
-export function AccueilCompteApp({ accueil }: { accueil: AccueilClient }) {
+export function AccueilCompteApp({ accueil, devis }: { accueil: AccueilClient; devis: Devis[] }) {
   const [sortie, setSortie] = useState(false);
   const reste = Math.max(0, 10 - accueil.points);
   const rempli = Math.min(accueil.points, 10);
@@ -46,7 +47,28 @@ export function AccueilCompteApp({ accueil }: { accueil: AccueilClient }) {
         <a href="/commander" className="mt-4 block rounded-lg bg-[#8B2020] py-3 text-center text-base font-bold text-white">
           Commander
         </a>
+        <a href="/devis" className="mt-2 block rounded-lg border-2 border-[#8B2020] py-3 text-center text-base font-bold text-[#8B2020]">
+          Faire un devis
+        </a>
       </div>
+
+      {devis.length > 0 && (
+        <div className="rounded-xl bg-white p-6 shadow">
+          <h2 className="text-lg font-extrabold text-black">Mes devis</h2>
+          <ul className="mt-3 divide-y divide-gray-200">
+            {devis.map((d) => (
+              <li key={d.id}>
+                <a href={`/devis/${d.id}`} className="flex justify-between gap-2 py-3 text-black">
+                  <span className="font-bold">Devis n° {d.numero}</span>
+                  <span className="text-sm">
+                    {euros(d.total)} · {d.factureNumero ? "Facture disponible" : d.paye > 0 ? `Reste ${euros(resteDevis(d))}` : d.commandeLe ? "À payer" : "Voir"}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="rounded-xl bg-white p-6 shadow">
         <h2 className="text-lg font-extrabold text-black">Mes dernières commandes</h2>
