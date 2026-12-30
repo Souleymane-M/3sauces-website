@@ -69,10 +69,17 @@ function formaterNumero(numero: number): string {
  * Message « commande prête » (sur place / à emporter) envoyé par la caissière.
  * Commande du site : remerciement + parrainage (si le client est déjà venu). Commande hors site : une seule invitation, sans parrainage.
  */
-export function construireMessagePrete(nomComplet: string, numero: number, codeParrainage?: string | null, jour?: string, depuisSite = false): string {
+export function construireMessagePrete(nomComplet: string, numero: number, codeParrainage?: string | null, jour?: string, depuisSite = false, lienFiche?: string | null): string {
   const debut = `${salutation(nomComplet)}, c'est 3 Sauces : ta commande ${formaterNumero(numero)} est prête ✅`;
+  // Client sans compte : un seul lien, celui de sa fiche (patron, 2026-12-30).
+  if (lienFiche) return `${debut}\n${blocFiche(lienFiche)}`;
   if (depuisSite) return avecParrainage(`${debut} Merci d'avoir commandé sur 3sauces.fr 🙏 À très vite !`, codeParrainage);
   return `${debut} On t'attend !\nPetit conseil d'ami : sur 3sauces.fr, tu peux commander à l'avance, et ton plat est prêt à ton arrivée, sans attendre 😉\n${avantagesSite(jour)}\n👉 https://3sauces.fr/?src=whatsapp-prete`;
+}
+
+/** Invitation à finir sa fiche, pour un client qui n'a pas encore de compte. */
+export function blocFiche(lien: string): string {
+  return `Termine ta fiche pour activer ton compte et profiter de tes points de fidélité 👉 ${lien}`;
 }
 
 /** Ajoute le bloc de parrainage (tout client qui a déjà commandé peut parrainer) ; sans code connu, le message reste inchangé. */

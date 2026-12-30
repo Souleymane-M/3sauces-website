@@ -1,6 +1,7 @@
 import "server-only";
 import { createServiceSupabaseClient } from "@3sauces/supabase";
 import { obtenirCodesParrainageClientsConnus } from "@/lib/parrainage";
+import { liensFichePourClientsSansCompte } from "@/lib/compte/fiche";
 import type { RoleMetier } from "@3sauces/supabase";
 import type { LigneCommande } from "@/lib/caisse/types";
 import { dateMayotteIso, plageJourMayotteUtc } from "@/lib/commande-publique/creneau";
@@ -111,8 +112,12 @@ export async function listerCommandesActives(): Promise<CommandeCuisine[]> {
   const codes = await obtenirCodesParrainageClientsConnus(
     (data ?? []).filter((c) => c.statut === "pret" && c.canal !== "livraison").map((c) => ({ telephone: c.client_telephone, creeLe: c.created_at }))
   );
+  const fiches = await liensFichePourClientsSansCompte(
+    (data ?? []).filter((c) => c.statut === "pret" && c.canal !== "livraison").map((c) => c.client_telephone)
+  );
   const commandes: CommandeCuisine[] = (data ?? []).map((c) => {
     const commande = versCommandeCuisine(c);
+    if (c.client_telephone && c.statut === "pret" && c.canal !== "livraison") commande.lienFiche = fiches.get(c.client_telephone);
     const code = c.client_telephone && c.statut === "pret" && c.canal !== "livraison" ? codes.get(c.client_telephone.replace(/\D/g, "").slice(-9)) : undefined;
     return code ? { ...commande, codeParrainage: code } : commande;
   });

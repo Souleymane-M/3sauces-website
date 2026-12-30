@@ -10,6 +10,7 @@ import { jouerAlerteSonore } from "@/lib/impression/alerte-sonore";
 import { piecesParPaquet, nomSansMultiplicateur } from "@/lib/pieces-produit";
 import { regrouperLignesParCategorie } from "@/lib/caisse/regroupement-lignes";
 import { formaterTelephoneAffichage } from "@/lib/telephone";
+import { construireMessagePrete, lienWhatsappPrerempli } from "@/lib/messages-whatsapp-client";
 import { IdentificationModal } from "./identification-modal";
 
 interface CommandesAppProps {
@@ -268,6 +269,7 @@ function CarteCommande({ commande, demanderChangement, demanderAnnulation, resou
   const [detailOuvert, setDetailOuvert] = useDetailAvecRepliAuto();
   // Remise d'une commande sur place / à emporter : fenêtre « vrai mode de paiement + ticket client ».
   const [remiseOuverte, setRemiseOuverte] = useState(false);
+  const [whatsappOuvert, setWhatsappOuvert] = useState(false);
 
   const statutSuivant = TRANSITIONS_PAR_CANAL[commande.canal]?.[commande.statut];
   // Depuis le 2026-10-15 : la cuisine ne désigne plus le livreur — le
@@ -421,6 +423,20 @@ function CarteCommande({ commande, demanderChangement, demanderAnnulation, resou
       {enAttenteScanLivreur && <BoutonLivreeCuisine livraison={commande} resoudreLivraison={resoudreLivraison} />}
       {statutSuivant && !enAttenteScanLivreur && (
         <div className="mt-4 space-y-2">
+          {commande.statut === "pret" && commande.canal !== "livraison" && commande.telephone && (
+            <a
+              href={lienWhatsappPrerempli(
+                commande.telephone,
+                construireMessagePrete(commande.nom, commande.numero, commande.codeParrainage, undefined, !commande.origineCaisse, commande.lienFiche)
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setWhatsappOuvert(true)}
+              className="block w-full rounded border-2 border-[#2D5A27] py-3 text-center text-lg font-bold text-[#2D5A27]"
+            >
+              {whatsappOuvert ? "✓ WhatsApp ouvert" : "📱 Prévenir par WhatsApp"}
+            </a>
+          )}
           <button
             onClick={() => {
               if (statutSuivant === "remis_au_client" && remiseDemandeDesChoix(commande)) setRemiseOuverte((v) => !v);

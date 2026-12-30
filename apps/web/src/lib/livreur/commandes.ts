@@ -1,3 +1,4 @@
+import { liensFichePourClientsSansCompte } from "@/lib/compte/fiche";
 import "server-only";
 import { modeGlobalDepuisPaiements } from "@/lib/libelle-paiement";
 import type { RoleMetier, StatutCommande } from "@3sauces/supabase";
@@ -64,6 +65,7 @@ export async function listerLivraisonsAssignees(livreurId: string): Promise<Livr
     throw new Error(`Impossible de charger les commandes : ${erreurCommandes.message}`);
   }
 
+  const fiches = await liensFichePourClientsSansCompte((commandes ?? []).map((c) => c.client_telephone));
   const codes = await obtenirCodesParrainageClientsConnus((commandes ?? []).map((c) => ({ telephone: c.client_telephone, creeLe: c.created_at })));
   const livraisonsAssignees: LivraisonAssignee[] = (commandes ?? []).map((c) => ({
     id: c.id,
@@ -81,6 +83,7 @@ export async function listerLivraisonsAssignees(livreurId: string): Promise<Livr
     horsSite: c.commande_par !== null,
     creeLe: c.created_at,
     codeParrainage: c.client_telephone ? (codes.get(c.client_telephone.replace(/\D/g, "").slice(-9)) ?? null) : null,
+    lienFiche: c.client_telephone ? (fiches.get(c.client_telephone) ?? null) : null,
   }));
 
   // Les livraisons ayant atteint un palier "commande groupée" en
@@ -135,6 +138,7 @@ export async function listerLivraisonsEnAttente(livreurId: string): Promise<Livr
   }
   const exclusParCommande = new Map((livraisons ?? []).map((l) => [l.commande_id, l.livreur_exclu_id]));
 
+  const fichesAttente = await liensFichePourClientsSansCompte(commandes.map((c) => c.client_telephone));
   const codesAttente = await obtenirCodesParrainageClientsConnus(commandes.map((c) => ({ telephone: c.client_telephone, creeLe: c.created_at })));
   const resultats: LivraisonDisponible[] = commandes.map((c) => ({
     id: c.id,
@@ -152,6 +156,7 @@ export async function listerLivraisonsEnAttente(livreurId: string): Promise<Livr
     horsSite: c.commande_par !== null,
     creeLe: c.created_at,
     codeParrainage: c.client_telephone ? (codesAttente.get(c.client_telephone.replace(/\D/g, "").slice(-9)) ?? null) : null,
+    lienFiche: c.client_telephone ? (fichesAttente.get(c.client_telephone) ?? null) : null,
     pasEncorePrete: c.statut !== "pret",
     statut: c.statut as "en_attente" | "en_preparation" | "pret",
     statutDepuis: c.statut_change_le ?? c.created_at,
@@ -356,6 +361,7 @@ export async function lireEtatScan(qrCode: string, livreurId: string): Promise<E
     return { type: "annulee" };
   }
 
+  const fichesScan = await liensFichePourClientsSansCompte([commande.client_telephone]);
   const codesScan = await obtenirCodesParrainageClientsConnus([{ telephone: commande.client_telephone, creeLe: commande.created_at }]);
   const livraisonAssignee: LivraisonAssignee = {
     id: commande.id,
@@ -373,6 +379,7 @@ export async function lireEtatScan(qrCode: string, livreurId: string): Promise<E
     horsSite: commande.commande_par !== null,
     creeLe: commande.created_at,
     codeParrainage: commande.client_telephone ? (codesScan.get(commande.client_telephone.replace(/\D/g, "").slice(-9)) ?? null) : null,
+    lienFiche: commande.client_telephone ? (fichesScan.get(commande.client_telephone) ?? null) : null,
   };
 
   if (commande.statut === "en_attente" || commande.statut === "en_preparation" || commande.statut === "pret") {

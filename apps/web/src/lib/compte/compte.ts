@@ -12,7 +12,9 @@ import { estBloqueDb, enregistrerEchecDb } from "@/lib/auth/rate-limit-db";
 import type { LigneCommande } from "@/lib/caisse/types";
 
 const URL_SITE = "https://3sauces.fr";
-const VALIDITE_LIEN_MS = 48 * 60 * 60 * 1000;
+const VALIDITE_LIEN_MS = 30 * 24 * 60 * 60 * 1000;
+/** Mot de passe oublié (le compte a déjà un mot de passe) : lien court (patron, 2026-12-30). */
+const VALIDITE_OUBLI_MS = 30 * 60 * 1000;
 export const LONGUEUR_MIN_MOT_DE_PASSE = 6;
 
 function empreinte(jeton: string): string {
@@ -98,13 +100,14 @@ export async function demanderLienCompte(identifiant: string, emailSaisi: string
 
   if (!client) return { ok: false, erreur: "Compte introuvable." };
   const supabase = createServiceSupabaseClient();
+  const oubli = !!client.mot_de_passe_hash;
   const jeton = randomBytes(32).toString("base64url");
   await supabase.from("liens_compte_client").update({ utilise_le: new Date().toISOString() }).eq("telephone", client.telephone).is("utilise_le", null);
   const { error } = await supabase.from("liens_compte_client").insert({
     telephone: client.telephone,
     email: destinataire,
     jeton_hash: empreinte(jeton),
-    expire_le: new Date(Date.now() + VALIDITE_LIEN_MS).toISOString(),
+    expire_le: new Date(Date.now() + (oubli ? VALIDITE_OUBLI_MS : VALIDITE_LIEN_MS)).toISOString(),
   });
   if (error) return { ok: false, erreur: "Impossible de préparer l'e-mail, réessaie." };
 
@@ -114,7 +117,7 @@ export async function demanderLienCompte(identifiant: string, emailSaisi: string
     construireEmailClientHtml(
       `<p>Bonjour${client.prenom ? ` ${client.prenom}` : ""},</p>
 <p>Clique sur le bouton ci-dessous pour <strong>choisir ton mot de passe</strong>. Tu retrouveras ensuite tes points de fidélité, tes commandes et ton lien de parrainage dans ton espace client.</p>
-<p style="font-size:12px;color:#777777;">Ce lien est valable 48 heures. Si tu n'as rien demandé, ignore simplement cet e-mail : rien ne changera.</p>`,
+<p style="font-size:12px;color:#777777;">Ce lien est valable ${oubli ? "30 minutes" : "30 jours"}. Si tu n'as rien demandé, ignore simplement cet e-mail : rien ne changera.</p>`,
       "Choisir mon mot de passe",
       `${URL_SITE}/compte/mot-de-passe?jeton=${jeton}`
     )
@@ -303,7 +306,7 @@ export async function demanderChangementEmail(telephone: string, motDePasse: str
     construireEmailClientHtml(
       `<p>Bonjour,</p>
 <p>Clique sur le bouton ci-dessous pour <strong>confirmer ce nouvel e-mail</strong> sur ton espace 3 Sauces. Tes e-mails (confirmation de commande, mot de passe oublié) arriveront désormais ici.</p>
-<p style="font-size:12px;color:#777777;">Ce lien est valable 48 heures. Si tu n'as rien demandé, ignore simplement cet e-mail : rien ne changera.</p>`,
+<p style="font-size:12px;color:#777777;">Ce lien est valable 30 jours. Si tu n'as rien demandé, ignore simplement cet e-mail : rien ne changera.</p>`,
       "Confirmer mon nouvel e-mail",
       `${URL_SITE}/compte/email?jeton=${jeton}`
     )

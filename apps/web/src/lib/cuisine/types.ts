@@ -45,6 +45,8 @@ export interface CommandeCuisine {
   ticketClientImprime: boolean;
   /** Code de parrainage du client (lien `3sauces.fr/inviter/CODE`) pour le message WhatsApp de la caissière ; null / absent si inconnu. */
   codeParrainage?: string | null;
+  /** Lien « Termine ta fiche » : commande prête à remettre, client sans compte. */
+  lienFiche?: string;
 }
 
 /** Statuts journalisables dans `commandes_evenements` — jamais "en_attente" (état initial automatique, pas une action). */

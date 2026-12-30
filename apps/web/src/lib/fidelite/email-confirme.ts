@@ -12,7 +12,7 @@ import { construireEmailClientHtml } from "@/lib/notifications/template";
  */
 
 const URL_SITE = "https://3sauces.fr";
-const VALIDITE_MS = 48 * 60 * 60 * 1000;
+const VALIDITE_MS = 30 * 24 * 60 * 60 * 1000;
 const TEXTE_CONSENTEMENT = "Je souhaite recevoir les offres et actualités de 3 Sauces par email. (confirmation de mon compte fidélité)";
 
 function empreinte(jeton: string): string {
@@ -47,7 +47,7 @@ async function envoyerLienConfirmation(email: string, jeton: string): Promise<{ 
     construireEmailClientHtml(
       `<p>Bonjour,</p>
 <p>Clique sur le bouton ci-dessous pour <strong>confirmer ton email</strong> et activer ton compte fidélité 3 Sauces. Tu pourras alors utiliser tes récompenses, au restaurant comme sur 3sauces.fr.</p>
-<p style="font-size:12px;color:#777777;">Ce lien est valable 48 heures. Si tu n'es pas à l'origine de cette demande, ignore simplement cet email : rien ne sera activé.</p>`,
+<p style="font-size:12px;color:#777777;">Ce lien est valable 30 jours. Si tu n'es pas à l'origine de cette demande, ignore simplement cet email : rien ne sera activé.</p>`,
       "Confirmer mon email",
       lien
     )

@@ -1,5 +1,5 @@
 import { formaterTelephonePourWhatsapp } from "@/lib/telephone";
-import { avecParrainage, invitationLivraisonHorsSite } from "@/lib/messages-whatsapp-client";
+import { avecParrainage, blocFiche, invitationLivraisonHorsSite } from "@/lib/messages-whatsapp-client";
 import type { LivraisonAssignee } from "./types";
 
 /** "#0001", "#0042" — même format que sur les tickets, pour que le client reconnaisse immédiatement sa commande. */
@@ -42,6 +42,8 @@ export function construireMessageDepart(livraison: LivraisonAssignee): string {
   const salutation = prenom ? `Bonjour ${prenom}` : "Bonjour";
   const base = `${salutation}, c'est 3 Sauces, je suis en route avec ta commande ${formaterNumeroCommande(livraison.numero)}, retrouve-moi ${pointDeRdv(livraison)} dans quelques minutes 🛵`;
   // Règle du patron (2026-12-05) : message court, un seul lien.
+  // Client sans compte : ce seul lien est celui de sa fiche (patron, 2026-12-30).
+  if (livraison.lienFiche) return `${base}\n${blocFiche(livraison.lienFiche)}`;
   // Commande hors site (caisse, téléphone) : seulement l'invitation à commander sur le site, jamais de parrainage.
   if (livraison.horsSite) return `${base}\n${invitationLivraisonHorsSite()}`;
   // Commande du site : seulement le parrainage (et seulement pour un client déjà venu : sans code, le message reste court).

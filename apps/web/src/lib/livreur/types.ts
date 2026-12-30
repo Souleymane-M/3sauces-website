@@ -33,6 +33,8 @@ export interface LivraisonAssignee {
   creeLe: string;
   /** Code de parrainage du client (lien `3sauces.fr/inviter/CODE`) ; null si le client n'a pas de fiche. */
   codeParrainage: string | null;
+  /** Lien « Termine ta fiche », seulement pour un client sans compte. */
+  lienFiche?: string | null;
 }
 
 /**
